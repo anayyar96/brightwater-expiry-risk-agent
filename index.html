@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expiry Risk Agent</title>
+<meta name="claude:search" content="A working demo app for a fictional medical-supply company that finds lots of product about to expire on hospital shelves and recommends what to do with each. A planner reviews a Claude-written morning briefing, opens a lot to see the math and the agent’s reasoning, asks questions in plain English and approves transfers. Looks like an inventory planning tool with a KPI strip, an action table, a detail drawer and an operations log.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F6F8F7,#0B1D23);--panel:light-dark(#FFFFFF,#10272F);--ink:light-dark(#0F2A33,#E8F0EE);--soft:light-dark(#4C5E64,#A9BDBA);--line:light-dark(#DCE5E3,#22414A);--teal:light-dark(#1F7A75,#6FCFC6);--tealbg:light-dark(#E3F2F0,#123A3C);--amber:light-dark(#A85F0A,#F2B05E);--amberbg:light-dark(#FCEFDC,#3A2A14);--red:light-dark(#B3362C,#F08A80);--redbg:light-dark(#FBE5E2,#3D1E1B);--bar:#0F2A33}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Space Grotesk',Arial,sans-serif;margin:0;line-height:1.1}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--panel);padding:9px 14px;min-height:40px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,tr:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+button.pri{background:#1F7A75;border-color:#1F7A75;color:#fff;font-weight:600}
+button.pri:disabled{opacity:.5;cursor:default}
+header{background:var(--bar);color:#F6F8F7;padding:12px max(3vw,16px);display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header .brand{display:flex;align-items:center;gap:10px;font-family:'Space Grotesk',Arial,sans-serif;font-weight:700;font-size:18px}
+header .app{color:#7FD6CD;font-weight:600}
+header .who{margin-left:auto;color:#C3D6D3;font-size:14px}
+nav{display:flex;gap:4px;background:var(--bar);padding:0 max(3vw,16px);overflow-x:auto}
+nav button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:#C3D6D3;padding:10px 14px;flex:none}
+nav button[aria-selected=true]{color:#fff;border-color:#7FD6CD;font-weight:600}
+main{padding:20px max(3vw,16px) 48px;max-width:1360px;margin:0 auto}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media(max-width:800px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi .v{font-family:'Space Grotesk',Arial,sans-serif;font-size:clamp(26px,3vw,36px);font-weight:700;line-height:1.1}
+.kpi .l{color:var(--soft);font-size:14px}
+.kpi.risk .v{color:var(--amber)}.kpi.good .v{color:var(--teal)}
+.row2{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;margin-top:12px}
+@media(max-width:900px){.row2{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h2{font-size:18px;margin-bottom:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card h2 .sp{margin-left:auto}
+.ai{border-color:var(--teal)}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 8px;border-radius:99px;background:var(--tealbg);color:var(--teal);font-family:Inter,Arial,sans-serif}
+.brief{white-space:pre-wrap;min-height:120px}
+.muted{color:var(--soft);font-size:14px}
+.bars{display:flex;flex-direction:column;gap:10px}
+.bar{display:grid;grid-template-columns:90px minmax(0,1fr) 80px;gap:10px;align-items:center;font-size:14px}
+.bar .t{height:22px;background:var(--tealbg);border-radius:4px;overflow:hidden;display:flex}
+.bar .f{background:var(--amber)}.bar .g{background:var(--teal)}
+.legend{display:flex;gap:14px;font-size:13px;color:var(--soft);margin-top:8px;flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{min-height:36px;padding:6px 12px;border-radius:99px;font-size:14px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;color:var(--soft);font-weight:600;padding:8px;border-bottom:2px solid var(--line);white-space:nowrap}
+td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr.click{cursor:pointer}tbody tr.click:hover{background:var(--tealbg)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.act{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.act.Transfer{background:var(--tealbg);color:var(--teal)}.act.Discount{background:var(--amberbg);color:var(--amber)}.act.Write-off{background:var(--redbg);color:var(--red)}.act.Approved{background:var(--ink);color:var(--bg)}
+.days{font-weight:600}.days.hot{color:var(--red)}
+.drawer{position:fixed;inset:0 0 0 auto;width:min(620px,100%);background:var(--panel);border-left:1px solid var(--line);box-shadow:-12px 0 32px rgba(0,0,0,.18);transform:translateX(100%);transition:transform .25s;z-index:10;display:flex;flex-direction:column}
+.drawer.open{transform:none}
+.drawer .hd{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:flex-start}
+.drawer .hd h2{font-size:20px}
+.drawer .bd{padding:16px 18px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:14px}
+.drawer .ft{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.facts div{background:var(--bg);border-radius:8px;padding:8px 10px}
+.facts b{display:block;font-family:'Space Grotesk',Arial,sans-serif;font-size:20px}
+.facts span{font-size:13px;color:var(--soft)}
+.math{font-size:14px;background:var(--bg);border-radius:8px;padding:10px 12px}
+.math div{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
+.math div.tot{border-top:1px solid var(--line);margin-top:4px;padding-top:6px;font-weight:600}
+textarea{width:100%;min-height:130px;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--bg);font-size:15px}
+.shade{position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:9;display:none}.shade.open{display:block}
+.chat{display:flex;flex-direction:column;gap:10px;min-height:300px}
+.msg{max-width:80ch;padding:10px 14px;border-radius:12px;white-space:pre-wrap}
+.msg.u{align-self:flex-end;background:var(--ink);color:var(--bg)}
+.msg.a{align-self:flex-start;background:var(--panel);border:1px solid var(--line)}
+.msg.t{align-self:flex-start;font-size:13px;color:var(--soft);padding:2px 14px}
+form.ask{display:flex;gap:8px;margin-top:12px}
+form.ask input{flex:1;font-size:16px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--panel);min-height:44px}
+.sugg{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.sugg button{font-size:14px;border-radius:99px}
+.note{font-size:13px;color:var(--soft);margin-top:10px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:20;display:none}
+.toast.on{display:block}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.warn{background:var(--amberbg);color:var(--amber);padding:8px 12px;border-radius:8px;font-size:14px;display:none;margin-bottom:12px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#7FD6CD;animation:p 1s infinite alternate}
+@keyframes p{from{opacity:.3}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+[hidden]{display:none!important}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.filebtn{display:inline-flex;align-items:center;min-height:44px;padding:9px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer;font-weight:600}
+.filebtn:focus-within{outline:3px solid var(--teal)}
+.labels{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.label{background:#fff;color:#111;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px;align-items:flex-start;border:1px solid var(--line)}
+.label canvas{width:96px;height:96px;image-rendering:pixelated}
+.label .hr{font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+.label b{font-size:14px}
+.label button{background:#fff;color:#111;border-color:#ccc}
+.res{border-radius:10px;padding:14px;border:1px solid var(--line);background:var(--bg)}
+.res h3{font-size:18px;margin-bottom:6px}
+.res .st{font-weight:600;margin-top:8px}
+.res .st.bad{color:var(--red)}.res .st.warn{color:var(--amber)}.res .st.ok{color:var(--teal)}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:14px}
+.kv span:nth-child(odd){color:var(--soft)}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#1F7A75"/><path d="M13 6v14M6 13h14" stroke="#F6F8F7" stroke-width="3.2" stroke-linecap="round"/></svg>Brightwater Medical</div>
+ <span class="app">Expiry Risk Agent</span>
+ <span class="who" id="who"></span>
+</header>
+<nav role="tablist">
+ <button role="tab" id="t-brief" aria-selected="true" data-v="brief">Morning briefing</button>
+ <button role="tab" id="t-scan" aria-selected="false" data-v="scan">Scan a lot</button>
+ <button role="tab" id="t-ask" aria-selected="false" data-v="ask">Ask the agent</button>
+ <button role="tab" id="t-ops" aria-selected="false" data-v="ops">Operations log</button>
+</nav>
+<main>
+<p class="warn" id="noai">Claude isn’t connected in this view, so the agent shows its rule-based explanations instead.</p>
+
+<section id="v-brief">
+ <div class="kpis">
+  <div class="kpi risk"><div class="v" id="k-lots">0</div><div class="l">lots at risk in the next 120 days</div></div>
+  <div class="kpi risk"><div class="v" id="k-val">$0</div><div class="l">projected to expire unused</div></div>
+  <div class="kpi good"><div class="v" id="k-rec">$0</div><div class="l">recoverable with recommended actions</div></div>
+  <div class="kpi good"><div class="v" id="k-app">$0</div><div class="l" id="k-appl">approved so far today</div></div>
+ </div>
+ <div class="row2">
+  <div class="card ai">
+   <h2>Today’s briefing <span class="badge">Written by Claude</span><button class="sp" id="regen">Refresh</button></h2>
+   <div class="brief" id="brief" aria-live="polite"></div>
+  </div>
+  <div class="card">
+   <h2>Exposure by days to expiry</h2>
+   <div class="bars" id="bars"></div>
+   <div class="legend"><span><i style="background:var(--amber)"></i>Still at risk</span><span><i style="background:var(--teal)"></i>Recovered by approved actions</span></div>
+  </div>
+ </div>
+ <div class="card" style="margin-top:12px">
+  <h2>Recommended actions <span class="sp chips" id="chips"></span></h2>
+  <div class="scroll"><table id="tbl"><thead><tr><th>Lot</th><th>Product</th><th>Location</th><th class="n">Days left</th><th class="n">Unused units</th><th class="n">At risk</th><th>Recommendation</th></tr></thead><tbody></tbody></table></div>
+  <p class="note">Fictional company and sample data. Showing 15 of 120 consigned sites.</p>
+ </div>
+</section>
+
+<section id="v-scan" hidden>
+ <div class="row2" style="margin-top:0">
+  <div class="card">
+   <h2>Scan a lot <span class="badge">GS1 barcode: GTIN, lot, expiry</span></h2>
+   <p class="muted">Use a USB or Bluetooth scanner (it types into the box), paste a barcode string, or take a photo of the label.</p>
+   <label class="muted" for="site">I’m scanning at</label>
+   <select id="site" style="width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--panel);margin:4px 0 10px;font-size:16px"></select>
+   <form class="ask" id="scanf" style="margin-top:0"><input id="sc" autocomplete="off" spellcheck="false" placeholder="Scan or type, e.g. (01)00850124000013(17)270331(10)L241062"><button class="pri">Read</button></form>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center"><label class="filebtn" for="photo">Scan from a photo</label><input type="file" id="photo" accept="image/*" capture="environment" class="vh"><span class="muted" id="ph-st"></span></div>
+   <div id="res" style="margin-top:14px" aria-live="polite"></div>
+  </div>
+  <div class="card">
+   <h2>Recent scans <span class="badge" id="dbst">Saved</span></h2>
+   <div class="scroll"><table id="scans"><thead><tr><th>Time</th><th>Product</th><th>Lot</th><th>Expires</th><th>Site</th></tr></thead><tbody></tbody></table></div>
+   <p class="muted" id="scans-empty">No scans yet.</p>
+  </div>
+ </div>
+ <div class="card" style="margin-top:12px">
+  <h2>Sample labels to test with</h2>
+  <p class="muted">GS1 DataMatrix labels for lots in the sample data. Scan one from another screen or a printout, or press Simulate.</p>
+  <div class="labels" id="labels"></div>
+ </div>
+</section>
+
+<section id="v-ask" hidden>
+ <div class="card">
+  <h2>Ask the agent <span class="badge">Claude with live inventory tools</span></h2>
+  <p class="muted">The agent can look up lots, usage by site and recommendations. It can’t approve or move stock: you do that.</p>
+  <div class="sugg" id="sugg"></div>
+  <div class="chat" id="chat" aria-live="polite"></div>
+  <form class="ask" id="askf"><input id="q" autocomplete="off" placeholder="Ask about any lot, product or hospital"><button class="pri" id="send">Ask</button></form>
+ </div>
+</section>
+
+<section id="v-ops" hidden>
+ <div class="card">
+  <h2>Transfer orders created today <span class="badge">Posts to ERP</span></h2>
+  <div class="scroll"><table id="tos"><thead><tr><th>Order</th><th>Lot</th><th>Product</th><th>From</th><th>To</th><th class="n">Units</th><th class="n">Value</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+  <p class="muted" id="tos-empty">No orders yet. Approve a recommendation on the briefing.</p>
+ </div>
+ <div class="grid2">
+  <div class="card"><h2>Audit trail</h2><div id="audit" class="muted">Nothing approved yet.</div></div>
+  <div class="card"><h2>Lot trace</h2>
+   <form class="ask" id="tracef" style="margin-top:0"><input id="tq" placeholder="Lot number, e.g. L240123" autocomplete="off"><button>Trace</button></form>
+   <div id="trace" class="note"></div>
+  </div>
+ </div>
+ <p class="note" style="text-align:right"><button id="reset">Reset demo</button></p>
+</section>
+</main>
+
+<div class="shade" id="shade"></div>
+<aside class="drawer" id="drawer" aria-hidden="true">
+ <div class="hd"><div style="flex:1"><div class="muted" id="d-sub"></div><h2 id="d-title"></h2></div><button id="d-close" aria-label="Close">Close</button></div>
+ <div class="bd">
+  <div class="facts" id="d-facts"></div>
+  <div><h3 style="font-size:16px;margin-bottom:6px">The math</h3><div class="math" id="d-math"></div></div>
+  <div><h3 style="font-size:16px;margin-bottom:6px">Recommendation</h3><div id="d-rec"></div></div>
+  <div class="card ai" style="padding:12px 14px"><h2 style="font-size:16px">Agent’s reasoning <span class="badge">Claude</span></h2><div id="d-why" class="brief" style="min-height:60px" aria-live="polite"></div></div>
+  <div id="d-notewrap"><h3 style="font-size:16px;margin-bottom:6px" id="d-notel">Draft note</h3><textarea id="d-note" aria-label="Draft note"></textarea></div>
+ </div>
+ <div class="ft"><button class="pri" id="d-ok">Approve</button><button id="d-no">Not now</button><span class="muted" id="d-st"></span></div>
+</aside>
+<div class="toast" id="toast" role="status"></div>
+<script>
+// ---- GS1 barcode parsing ----
+function gtinCheck(d13){let s=0;for(let i=0;i<13;i++)s+=(+d13[i])*((i%2===0)?3:1);return String((10-s%10)%10)}
+function gtinValid(g){return /^\d{14}$/.test(g)&&gtinCheck(g.slice(0,13))===g[13]}
+const AI_FIXED={'00':18,'01':14,'02':14,'11':6,'12':6,'13':6,'15':6,'16':6,'17':6,'20':2};
+const AI_VAR={'10':20,'21':20,'22':20,'30':8,'37':8,'240':30,'241':30,'250':30,'400':30,'710':20};
+function parseGS1(raw){
+ let s=String(raw||'').trim().replace(/^\][A-Za-z]\d/,'').replace(/[|~^]/g,'\x1d').replace(/\x1d+$/,'').replace(/^\x1d/,'');
+ const out={raw:String(raw||''),fields:{}};
+ if(!s){out.error='Nothing scanned';return out}
+ if(/^\d{8}$|^\d{12,14}$/.test(s)){out.fields['01']=s.padStart(14,'0');return finish(out)}
+ if(s.includes('(')){const re=/\((\d{2,4})\)([^(]*)/g;let m;while((m=re.exec(s)))out.fields[m[1]]=m[2].replace(/\x1d/g,'').trim();return finish(out)}
+ let i=0,guard=0;
+ while(i<s.length&&guard++<20){
+  if(s[i]==='\x1d'){i++;continue}
+  const a2=s.slice(i,i+2),a3=s.slice(i,i+3);
+  if(AI_FIXED[a2]){out.fields[a2]=s.slice(i+2,i+2+AI_FIXED[a2]);i+=2+AI_FIXED[a2];continue}
+  const ai=AI_VAR[a3]?a3:AI_VAR[a2]?a2:null;
+  if(!ai){out.error='Unrecognised data at “'+s.slice(i,i+6)+'”';break}
+  let j=s.indexOf('\x1d',i+ai.length);let v=j<0?s.slice(i+ai.length):s.slice(i+ai.length,j);
+  if(j<0){const m=v.match(/^(.+?)(17\d{6})$/);if(m){out.fields[ai]=m[1];out.fields['17']=m[2].slice(2);break}}
+  out.fields[ai]=v.slice(0,AI_VAR[ai]);i=j<0?s.length:j+1;
+ }
+ return finish(out);
+}
+function gs1Date(v){if(!/^\d{6}$/.test(v||''))return null;const y=2000+ +v.slice(0,2),m=+v.slice(2,4);let d=+v.slice(4,6);if(m<1||m>12)return null;if(d===0)d=new Date(y,m,0).getDate();return new Date(y,m-1,d)}
+function finish(o){const f=o.fields;o.gtin=f['01']||f['02']||null;o.lot=f['10']||null;o.serial=f['21']||null;o.expiry=gs1Date(f['17']);o.gtinOk=o.gtin?gtinValid(o.gtin):false;if(!o.gtin&&!o.lot&&!o.error)o.error='No GTIN or lot found';return o}
+function gs1String(gtin,exp,lot){return `(01)${gtin}(17)${exp}(10)${lot}`}
+// ---- Synthetic data (fictional) ----
+const SITES=[
+ {id:'DC-COL',name:'Columbus DC',type:'DC',city:'Columbus, OH'},
+ {id:'DC-ALN',name:'Allentown DC',type:'DC',city:'Allentown, PA'},
+ {id:'DC-CLT',name:'Charlotte DC',type:'DC',city:'Charlotte, NC'},
+ {id:'H-HAL',name:'Halverson General Hospital',type:'Hospital',city:'Worcester, MA'},
+ {id:'H-BRG',name:'St. Brigid Medical Center',type:'Hospital',city:'Providence, RI'},
+ {id:'H-LKV',name:'Lakeview Regional',type:'Hospital',city:'Erie, PA'},
+ {id:'H-HBP',name:'Harborpoint Surgery Center',type:'ASC',city:'Norfolk, VA'},
+ {id:'H-SUM',name:'Summit Orthopedic ASC',type:'ASC',city:'Akron, OH'},
+ {id:'H-NGT',name:'Northgate Community Hospital',type:'Hospital',city:'Albany, NY'},
+ {id:'H-BAY',name:'Bayfront University Hospital',type:'Hospital',city:'Baltimore, MD'},
+ {id:'H-CDR',name:'Cedar Ridge Medical Center',type:'Hospital',city:'Roanoke, VA'},
+ {id:'H-WST',name:'Westfield Surgical Center',type:'ASC',city:'Hartford, CT'},
+ {id:'H-PIN',name:'Pine Valley Hospital',type:'Hospital',city:'Asheville, NC'},
+ {id:'H-EBK',name:'Eastbrook Medical Center',type:'Hospital',city:'Trenton, NJ'},
+ {id:'H-RVR',name:'Riverbend Children’s Hospital',type:'Hospital',city:'Dayton, OH'}];
+const SKUS=[
+ {id:'BW-2201',name:'Antimicrobial foam dressing 10×10 cm',cost:14},
+ {id:'BW-3105',name:'Silicone border dressing 15×15 cm',cost:11},
+ {id:'BW-4410',name:'Negative-pressure wound kit, medium',cost:185},
+ {id:'BW-5120',name:'Sterile surgical drape pack',cost:42},
+ {id:'BW-6030',name:'Absorbable hemostat 5×7 cm',cost:96},
+ {id:'BW-6045',name:'Collagen wound matrix 4×4 cm',cost:410},
+ {id:'BW-7002',name:'Laparotomy sponge, X-ray detectable (5)',cost:9},
+ {id:'BW-7150',name:'Skin stapler 35W',cost:28},
+ {id:'BW-8020',name:'Chlorhexidine skin prep 26 mL',cost:6},
+ {id:'BW-8230',name:'Surgical sealant 2 mL',cost:265},
+ {id:'BW-9011',name:'Hydrocolloid dressing 10×10 cm',cost:7},
+ {id:'BW-9200',name:'Alginate rope dressing',cost:19}];
+SKUS.forEach((s,i)=>{const b='008500124'+String(i*10+1).padStart(4,'0');s.gtin=b+gtinCheck(b)});
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function buildData(SEED){
+ const r=rng(SEED);const lots=[];const usage={};let n=0;
+ for(const s of SITES){for(const k of SKUS){
+  const dc=s.type==='DC';
+  if(!dc&&r()<0.45)continue;
+  const big=k.cost>150;
+  const rate=dc?0:+((big?0.15+r()*0.6:1+r()*9)*(s.type==='ASC'?0.6:1)).toFixed(2);
+  usage[s.id+'|'+k.id]=rate;
+  const nl=dc?1+Math.floor(r()*2):1+Math.floor(r()*2);
+  for(let i=0;i<nl;i++){
+   const days=Math.round(dc?60+r()*500:15+r()*420);
+   let qty=dc?Math.round((big?40:600)*(0.3+r())):Math.max(2,Math.round(rate*(25+r()*110)));
+   if(!dc&&r()<0.22)qty=Math.round(qty*(1.8+r()*1.6)); // overstocked par
+   const recv=Math.round(30+r()*240);
+   lots.push({lot:'L'+(240000+Math.floor(r()*9000)+n*7),sku:k.id,site:s.id,qty,days,recv,src:SITES[Math.floor(r()*3)].id});n++;
+  }}}
+ return{lots,usage};
+}
+function analyze(D){
+ const sku=id=>SKUS.find(x=>x.id===id),site=id=>SITES.find(x=>x.id===id);
+ const rate=(s,k)=>D.usage[s+'|'+k]||0;
+ // stock ahead in FEFO order at a site for sku, before a lot
+ const out=[];
+ for(const L of D.lots){
+  const st=site(L.site),k=sku(L.sku);
+  if(st.type==='DC'||L.days>120)continue;
+  const ahead=D.lots.filter(o=>o.site===L.site&&o.sku===L.sku&&o!==L&&o.days<L.days).reduce((a,o)=>a+o.qty,0);
+  const r_=rate(L.site,L.sku);
+  const canUse=Math.max(0,r_*L.days-ahead);
+  const left=Math.round(Math.max(0,L.qty-canUse));
+  if(left<=0)continue;
+  const value=left*k.cost;
+  if(value<300)continue;
+  const a={...L,rate:r_,ahead,left,value,usable:Math.round(Math.min(L.qty,canUse)),action:'',to:[],recovered:0};
+  if(L.days>=65){
+   const opts=SITES.filter(s=>s.type!=='DC'&&s.id!==L.site&&rate(s.id,L.sku)>0).map(s=>{
+     const on=D.lots.filter(o=>o.site===s.id&&o.sku===L.sku&&o.days<=L.days).reduce((x,o)=>x+o.qty,0);
+     return{site:s.id,rate:rate(s.id,L.sku),onhand:on,spare:Math.floor(rate(s.id,L.sku)*(L.days-5-15)-on)}}).filter(o=>o.spare>0).sort((x,y)=>y.spare-x.spare);
+   let rem=left;for(const o of opts.slice(0,2)){if(rem<=0)break;const q=Math.min(rem,o.spare);a.to.push({...o,qty:q});rem-=q}
+   const moved=left-rem;
+   if(moved>=left*0.4){a.action='Transfer';a.recovered=moved*k.cost}
+  }
+  if(!a.action){
+   if(L.days>=30){a.action='Discount';a.to=[];a.recovered=Math.round(value*0.6)}
+   else{a.action='Write-off';a.recovered=0}
+  }
+  a.par=r_>0&&L.qty>r_*90;
+  out.push(a);
+ }
+ return out.sort((x,y)=>y.value-x.value);
+}
+</script><script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const D=buildData(4);const A=analyze(D);
+const SK=Object.fromEntries(SKUS.map(s=>[s.id,s])),ST=Object.fromEntries(SITES.map(s=>[s.id,s]));
+const usd=n=>'$'+Math.round(n).toLocaleString('en-US');
+const k=n=>n>=1e6?'$'+(n/1e6).toFixed(2)+'M':n>=1e3?'$'+Math.round(n/1e3)+'K':usd(n);
+const today=new Date();today.setHours(0,0,0,0);
+const dateIn=d=>{const x=new Date(today);x.setDate(x.getDate()+d);return x.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})};
+const PARTNER='ClearPath Surgical Partners';
+let approved={};try{approved=JSON.parse(localStorage.getItem('bw-approved')||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem('bw-approved',JSON.stringify(approved))}catch(e){}};
+$('#who').textContent='Supply planner · '+today.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+let sample=null;
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2600)};
+
+// ---------- rule-based text (also the fallback) ----------
+function recText(a){
+ const s=SK[a.sku];
+ if(a.action==='Transfer')return a.to.map(t=>`Move ${t.qty} units to ${ST[t.site].name} (uses about ${t.rate}/day, ${t.onhand} on hand)`).join('; ')+`. Arrives with ${a.days-5} days of shelf life. Recovers ${usd(a.recovered)}.`;
+ if(a.action==='Discount')return `No hospital can use ${a.left} units in ${a.days} days. Offer them to ${PARTNER} at 40% off. Recovers about ${usd(a.recovered)} instead of $0.`;
+ return `Only ${a.days} days left, too short to move or sell. Reserve ${usd(a.value)} for write-off and lower the par level at ${ST[a.site].name} so this doesn’t repeat.`;
+}
+function lotFacts(a){const s=SK[a.sku];return{lot:a.lot,product:`${s.id} ${s.name}`,unit_cost:s.cost,location:ST[a.site].name,location_type:ST[a.site].type,units_on_hand:a.qty,expires:dateIn(a.days),days_to_expiry:a.days,usage_per_day_here:a.rate,units_ahead_in_fefo_order:a.ahead,units_this_site_will_use:a.usable,units_projected_to_expire:a.left,value_at_risk:a.value,par_level_too_high:a.par,recommended_action:a.action,recommendation:recText(a),recoverable_value:a.recovered,approved:!!approved[a.lot]}}
+
+// ---------- KPIs, bars, table ----------
+let filter='All';
+function render(){
+ const tot=A.reduce((x,a)=>x+a.value,0),rec=A.reduce((x,a)=>x+a.recovered,0);
+ const ap=A.filter(a=>approved[a.lot]);const apv=ap.reduce((x,a)=>x+a.recovered,0);
+ $('#k-lots').textContent=A.length;$('#k-val').textContent=k(tot);$('#k-rec').textContent=k(rec);$('#k-app').textContent=k(apv);
+ $('#k-appl').textContent=`approved so far today (${ap.length} actions)`;
+ const W=[[0,30],[31,60],[61,90],[91,120]].map(([lo,hi])=>{const xs=A.filter(a=>a.days>=lo&&a.days<=hi);const v=xs.reduce((x,a)=>x+a.value,0);const g=xs.filter(a=>approved[a.lot]).reduce((x,a)=>x+a.recovered,0);return{lo,hi,v,g}});
+ const mx=Math.max(...W.map(w=>w.v),1);
+ $('#bars').innerHTML=W.map(w=>`<div class="bar"><span>${w.lo}–${w.hi} days</span><div class="t" style="width:${(w.v/mx*100).toFixed(1)}%"><div class="g" style="width:${(w.g/(w.v||1)*100).toFixed(1)}%"></div><div class="f" style="flex:1"></div></div><span class="n" style="text-align:right">${k(w.v-w.g)}</span></div>`).join('');
+ const acts=['All','Transfer','Discount','Write-off'];
+ $('#chips').innerHTML=acts.map(x=>`<button aria-pressed="${x===filter}" data-f="${x}">${x==='All'?'All':x==='Write-off'?'Write-off':x+'s'} (${x==='All'?A.length:A.filter(a=>a.action===x).length})</button>`).join('');
+ const rows=A.filter(a=>filter==='All'||a.action===filter);
+ $('#tbl tbody').innerHTML=rows.map(a=>{const s=SK[a.sku];return`<tr class="click" tabindex="0" data-lot="${a.lot}"><td>${a.lot}</td><td>${esc(s.name)}</td><td>${esc(ST[a.site].name)}</td><td class="n"><span class="days ${a.days<45?'hot':''}">${a.days}</span></td><td class="n">${a.left.toLocaleString()}</td><td class="n">${usd(a.value)}</td><td>${approved[a.lot]?'<span class="act Approved">Approved</span> ':''}<span class="act ${a.action}">${a.action==='Transfer'?'Transfer to '+esc(ST[a.to[0].site].name)+(a.to.length>1?' +1':''):a.action==='Discount'?'Sell at discount':'Write off, fix par'}</span></td></tr>`}).join('');
+ renderOps();
+}
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;filter=b.dataset.f;render()});
+$('#tbl').addEventListener('click',e=>{const r=e.target.closest('tr[data-lot]');if(r)openLot(r.dataset.lot)});
+$('#tbl').addEventListener('keydown',e=>{const r=e.target.closest('tr[data-lot]');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openLot(r.dataset.lot)}});
+
+// ---------- briefing ----------
+function briefData(){
+ const tot=A.reduce((x,a)=>x+a.value,0),rec=A.reduce((x,a)=>x+a.recovered,0);
+ const bySite={};A.forEach(a=>{bySite[ST[a.site].name]=(bySite[ST[a.site].name]||0)+a.value});
+ return{lots_at_risk:A.length,value_at_risk:Math.round(tot),recoverable:Math.round(rec),counts:{transfer:A.filter(a=>a.action==='Transfer').length,discount:A.filter(a=>a.action==='Discount').length,write_off:A.filter(a=>a.action==='Write-off').length},sites_with_par_too_high:[...new Set(A.filter(a=>a.par).map(a=>ST[a.site].name))],value_at_risk_by_site:Object.entries(bySite).sort((x,y)=>y[1]-x[1]).slice(0,4).map(([s,v])=>({site:s,value:Math.round(v)})),top_actions:A.slice(0,6).map(lotFacts)}}
+function fallbackBrief(){const b=briefData(),t=A[0];return `${b.lots_at_risk} lots worth ${usd(b.value_at_risk)} will expire unused in the next 120 days if nothing changes. The recommended actions recover about ${usd(b.recoverable)}.\n\nStart with lot ${t.lot}: ${recText(t)}\n\n${b.counts.transfer} lots can move to hospitals that will use them in time, ${b.counts.discount} should be sold at a discount, and ${b.counts.write_off} are too close to expiry to save. Par levels look too high at ${b.sites_with_par_too_high.slice(0,3).join(', ')}.`}
+async function brief(){
+ const el=$('#brief');
+ if(!sample){el.textContent=fallbackBrief();return}
+ el.innerHTML='<span class="dot"></span> Reviewing '+D.lots.length+' lots across '+SITES.length+' locations…';
+ const prompt=`You are the Expiry Risk Agent for Brightwater Medical, a maker and distributor of single-use surgical and wound-care products with consigned stock in hospitals.\nWrite this morning's briefing for the supply planner, in plain text (no markdown, no asterisks, no headings), at most 120 words, in 3 short paragraphs:\n1) The headline: lots and dollars at risk, and how much the recommended actions recover.\n2) The three actions to approve first, by value: lot number, product, site, and the one-line reason.\n3) One pattern worth fixing at the root (for example par levels set too high at specific sites), and what you need from the planner.\nUse only these numbers; do not invent any. Write dollars like $12,400.\nDATA:\n${JSON.stringify(briefData())}`;
+ try{await sample(prompt,{onText:({text})=>{el.textContent=text}})}
+ catch(e){el.textContent=fallbackBrief();if(e&&e.code==='not_granted'){sample=null;$('#noai').style.display='block'}}
+}
+$('#regen').addEventListener('click',brief);
+
+// ---------- lot drawer ----------
+let cur=null,ctl=null;
+function noteLabel(a){return a.action==='Transfer'?`Draft note to materials manager at ${ST[a.to[0].site].name}`:a.action==='Discount'?`Draft offer to ${PARTNER}`:`Draft note to ${ST[a.site].name} about par level`}
+function fallbackNote(a){const s=SK[a.sku];
+ if(a.action==='Transfer')return `Hi, we’re sending ${a.to[0].qty} units of ${s.name} (lot ${a.lot}, expires ${dateIn(a.days)}) to your consignment shelf. Based on your usage this lot will be used well before expiry. No action needed; it arrives in about 5 days. Thank you, Brightwater Supply Planning`;
+ if(a.action==='Discount')return `Hi, we have ${a.left} units of ${s.name} (lot ${a.lot}, expires ${dateIn(a.days)}) available at 40% off list. Can you use them before expiry? Happy to ship this week. Brightwater Supply Planning`;
+ return `Hi, lot ${a.lot} of ${s.name} on your shelf will expire before it’s used. We’d like to lower your par level for this product to match your usage of about ${a.rate} per day, so you hold less stock and nothing expires. Can we confirm on a quick call? Brightwater Supply Planning`}
+async function openLot(id){
+ const a=A.find(x=>x.lot===id);if(!a)return;cur=a;const s=SK[a.sku];
+ $('#d-sub').textContent=`Lot ${a.lot} · ${ST[a.site].name}`;$('#d-title').textContent=s.name;
+ $('#d-facts').innerHTML=[[a.days+' days','left, expires '+dateIn(a.days)],[a.qty.toLocaleString(),'units on the shelf'],[a.rate+' / day','used at this site'],[a.left.toLocaleString(),'units will expire unused'],[usd(a.value),'value at risk'],[usd(a.recovered),'recoverable']].map(([b,t])=>`<div><b>${b}</b><span>${t}</span></div>`).join('');
+ $('#d-math').innerHTML=`<div><span>Usage ${a.rate}/day × ${a.days} days</span><span>${Math.round(a.rate*a.days).toLocaleString()} units</span></div><div><span>Older lots of this product used first (FEFO)</span><span>− ${a.ahead.toLocaleString()} units</span></div><div><span>Units of this lot the site will use</span><span>${a.usable.toLocaleString()} of ${a.qty.toLocaleString()}</span></div><div class="tot"><span>Projected to expire × ${usd(s.cost)} unit cost</span><span>${usd(a.value)}</span></div>`;
+ $('#d-rec').innerHTML=`<p style="margin:0 0 6px"><span class="act ${a.action}">${a.action}</span></p><p style="margin:0">${esc(recText(a))}</p>`+(a.action==='Transfer'?`<div class="scroll" style="margin-top:8px"><table><thead><tr><th>Send to</th><th class="n">Uses / day</th><th class="n">On hand</th><th class="n">Units</th></tr></thead><tbody>${a.to.map(t=>`<tr><td>${esc(ST[t.site].name)}</td><td class="n">${t.rate}</td><td class="n">${t.onhand}</td><td class="n">${t.qty}</td></tr>`).join('')}</tbody></table></div>`:'');
+ $('#d-notel').textContent=noteLabel(a);
+ const done=approved[a.lot];$('#d-ok').disabled=!!done;$('#d-st').textContent=done?'Approved '+done.at:'';
+ $('#drawer').classList.add('open');$('#drawer').setAttribute('aria-hidden','false');$('#shade').classList.add('open');$('#d-close').focus();
+ const why=$('#d-why'),note=$('#d-note');
+ if(done){why.textContent=done.why||'';note.value=done.note||'';return}
+ if(!sample){why.textContent='Rule-based: '+recText(a);note.value=fallbackNote(a);return}
+ why.innerHTML='<span class="dot"></span> Thinking it through…';note.value='';
+ if(ctl)ctl.abort();ctl=new AbortController();
+ const prompt=`You are the Expiry Risk Agent for Brightwater Medical (single-use surgical and wound-care products, consigned in hospitals). A supply planner opened this at-risk lot. Using ONLY the facts below (do not invent numbers), return JSON with two string fields:\n"reasoning": 2 to 4 plain sentences for the planner: why this lot is at risk, why the recommended action is the best option versus the alternatives (transfer, discount, write-off), and the root cause if par level is too high.\n"note": the ${noteLabel(a).replace('Draft ','')}, under 90 words, friendly and specific (lot number, product, units, expiry date), signed "Brightwater Supply Planning". No patient information.\nFACTS:\n${JSON.stringify(lotFacts(a))}${a.action==='Transfer'?'\nDESTINATIONS:\n'+JSON.stringify(a.to.map(t=>({site:ST[t.site].name,uses_per_day:t.rate,on_hand:t.onhand,units:t.qty}))):''}`;
+ try{const r=await sample.json(prompt,{signal:ctl.signal});if(cur!==a)return;why.textContent=String(r&&r.reasoning||'');note.value=String(r&&r.note||fallbackNote(a))}
+ catch(e){if(e&&e.name==='AbortError')return;if(cur===a){why.textContent='Rule-based: '+recText(a);note.value=fallbackNote(a)}}
+}
+function closeLot(){$('#drawer').classList.remove('open');$('#drawer').setAttribute('aria-hidden','true');$('#shade').classList.remove('open');if(ctl)ctl.abort();cur=null}
+$('#d-close').addEventListener('click',closeLot);$('#shade').addEventListener('click',closeLot);$('#d-no').addEventListener('click',closeLot);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&cur)closeLot()});
+let toN=10420;
+$('#d-ok').addEventListener('click',()=>{const a=cur;if(!a)return;
+ const at=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+ const orders=a.action==='Transfer'?a.to.map(t=>({no:'TO-'+(++toN),type:'Transfer order',from:ST[a.site].name,to:ST[t.site].name,qty:t.qty,value:t.qty*SK[a.sku].cost})):a.action==='Discount'?[{no:'SO-'+(++toN),type:'Sales order, 40% off',from:ST[a.site].name,to:PARTNER,qty:a.left,value:a.recovered}]:[{no:'ADJ-'+(++toN),type:'Write-off reserve + par change',from:ST[a.site].name,to:'Finance reserve',qty:a.left,value:-a.value}];
+ approved[a.lot]={at,by:'Supply planner',note:$('#d-note').value,why:$('#d-why').textContent,orders};save();
+ toast(`${a.action==='Transfer'?'Transfer':a.action==='Discount'?'Discount offer':'Write-off'} approved for lot ${a.lot}`);closeLot();render()});
+
+// ---------- operations ----------
+function renderOps(){
+ const list=A.filter(a=>approved[a.lot]).flatMap(a=>approved[a.lot].orders.map(o=>({...o,lot:a.lot,sku:a.sku,at:approved[a.lot].at})));
+ $('#tos tbody').innerHTML=list.map(o=>`<tr><td>${esc(o.no)}<div class="muted">${esc(o.type)}</div></td><td>${esc(o.lot)}</td><td>${esc(SK[o.sku].name)}</td><td>${esc(o.from)}</td><td>${esc(o.to)}</td><td class="n">${o.qty}</td><td class="n">${usd(o.value)}</td><td>Pending fulfillment (FEFO pick)</td></tr>`).join('');
+ $('#tos-empty').hidden=list.length>0;
+ const au=A.filter(a=>approved[a.lot]);
+ $('#audit').innerHTML=au.length?au.map(a=>`<p style="margin:0 0 8px"><b>${esc(approved[a.lot].at)}</b> · ${esc(approved[a.lot].by)} approved <b>${esc(a.action)}</b> for lot ${esc(a.lot)} (${usd(a.value)} at risk). Recommendation by Expiry Risk Agent; reasoning and note saved with the record.</p>`).join(''):'Nothing approved yet.';
+}
+$('#tracef').addEventListener('submit',e=>{e.preventDefault();const q=$('#tq').value.trim().toUpperCase();const ls=D.lots.filter(l=>l.lot===q);const out=$('#trace');
+ if(!ls.length){out.textContent='No lot found with that number.';return}
+ out.innerHTML=ls.map(l=>{const a=A.find(x=>x.lot===l.lot),ap=approved[l.lot];return `<p style="margin:0 0 6px"><b>${esc(SK[l.sku].name)}</b>, expires ${dateIn(l.days)}</p><p style="margin:0">Received at ${esc(ST[l.src].name)} ${l.recv} days ago → shipped to ${esc(ST[l.site].name)} (${l.qty} units on the shelf).${ap?' Today: '+ap.orders.map(o=>esc(o.type)+' '+esc(o.no)+' to '+esc(o.to)+', '+o.qty+' units').join('; ')+'.':''}${a?' Flagged by the agent: '+a.left+' units projected to expire.':''}</p>`}).join('')});
+$('#reset').addEventListener('click',()=>{approved={};save();render();toast('Demo reset')});
+
+// ---------- tabs ----------
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;
+ for(const t of document.querySelectorAll('nav button'))t.setAttribute('aria-selected',t===b);
+ for(const v of ['brief','scan','ask','ops'])$('#v-'+v).hidden=v!==b.dataset.v;
+ if(b.dataset.v==='ask')$('#q').focus();if(b.dataset.v==='scan')scanShown()});
+function go(v){const b=document.querySelector('nav button[data-v='+v+']');if(b)b.click()}
+
+// ---------- ask the agent ----------
+const SUG=['What happens if we do nothing?','Which at-risk lots are at Halverson General?','Where can the collagen wound matrix go before it expires?','Which sites should we lower par levels at?'];
+$('#sugg').innerHTML=SUG.map(s=>`<button type="button">${esc(s)}</button>`).join('');
+$('#sugg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('#q').value=b.textContent;ask()}});
+const hist=[];
+const findSite=n=>n?SITES.find(s=>s.id.toLowerCase()===String(n).toLowerCase()||s.name.toLowerCase().includes(String(n).toLowerCase())):null;
+const findSku=n=>n?SKUS.find(s=>s.id.toLowerCase()===String(n).toLowerCase()||s.name.toLowerCase().includes(String(n).toLowerCase())):null;
+const TOOLS=[
+ {name:'search_at_risk_lots',description:'List lots projected to expire unused within 120 days. Optional filters: site (name or id, partial ok), product (name or SKU, partial ok), max_days, action (Transfer, Discount, Write-off).',inputSchema:{type:'object',properties:{site:{type:'string'},product:{type:'string'},max_days:{type:'number'},action:{type:'string'}}},
+  execute:i=>{const s=findSite(i.site),p=findSku(i.product);if(i.site&&!s)return{error:'No site matches '+i.site};if(i.product&&!p)return{error:'No product matches '+i.product};
+   const r=A.filter(a=>(!s||a.site===s.id)&&(!p||a.sku===p.id)&&(!i.max_days||a.days<=i.max_days)&&(!i.action||a.action.toLowerCase()===String(i.action).toLowerCase()));
+   return{count:r.length,total_value_at_risk:Math.round(r.reduce((x,a)=>x+a.value,0)),total_recoverable:Math.round(r.reduce((x,a)=>x+a.recovered,0)),lots:r.slice(0,12).map(a=>({lot:a.lot,product:SK[a.sku].name,site:ST[a.site].name,days_left:a.days,units_expiring:a.left,value_at_risk:a.value,action:a.action,approved:!!approved[a.lot]}))}}},
+ {name:'get_lot',description:'Full facts, math and recommendation for one lot number.',inputSchema:{type:'object',properties:{lot:{type:'string'}},required:['lot']},
+  execute:i=>{const id=String(i.lot).toUpperCase();const a=A.find(x=>x.lot===id);if(a)return{...lotFacts(a),destinations:a.to.map(t=>({site:ST[t.site].name,uses_per_day:t.rate,on_hand:t.onhand,units:t.qty}))};const l=D.lots.find(x=>x.lot===id);if(l)return{lot:l.lot,product:SK[l.sku].name,site:ST[l.site].name,units:l.qty,days_to_expiry:l.days,at_risk:false};return{error:'Lot not found'}}},
+ {name:'usage_by_site',description:'For one product, each site’s daily usage and units on hand, to judge where stock would be used fastest.',inputSchema:{type:'object',properties:{product:{type:'string'}},required:['product']},
+  execute:i=>{const p=findSku(i.product);if(!p)return{error:'No product matches '+i.product};return{product:p.name,sites:SITES.filter(s=>s.type!=='DC').map(s=>({site:s.name,uses_per_day:D.usage[s.id+'|'+p.id]||0,on_hand:D.lots.filter(l=>l.site===s.id&&l.sku===p.id).reduce((x,l)=>x+l.qty,0)})).filter(x=>x.uses_per_day>0||x.on_hand>0).sort((x,y)=>y.uses_per_day-x.uses_per_day)}}},
+ {name:'portfolio_summary',description:'Totals: lots at risk, value at risk, recoverable value, counts by action, value approved so far, and sites whose par levels look too high.',inputSchema:{type:'object',properties:{}},
+  execute:()=>({...briefData(),top_actions:undefined,approved_value:Math.round(A.filter(a=>approved[a.lot]).reduce((x,a)=>x+a.recovered,0)),annual_writeoffs_last_year:3100000})}];
+const SYS=`You are the Expiry Risk Agent for Brightwater Medical, a maker and distributor of single-use surgical and wound-care products with stock consigned in 120 hospitals and surgery centers (15 shown in this view). You help the supply planner prevent expired-product write-offs. Use the tools to look up facts before answering; never invent numbers, lots or sites. You cannot approve or move stock: recommend, and tell the planner to approve on the briefing. Answer in plain text (no markdown, no asterisks), takeaway first, under 120 words. Dollars like $12,400. Today is ${today.toDateString()}.`;
+function bubble(cls,t){const d=document.createElement('div');d.className='msg '+cls;d.textContent=t;$('#chat').appendChild(d);d.scrollIntoView({block:'nearest'});return d}
+let busy=false;
+async function ask(){const q=$('#q').value.trim();if(!q||busy)return;$('#q').value='';bubble('u',q);
+ if(!sample){bubble('a','Claude isn’t connected in this view. Open the page on claude.ai and allow it to use Claude to ask questions.');return}
+ busy=true;$('#send').disabled=true;
+ hist.push({role:'user',content:q});
+ const msgs=hist.map((m,i)=>i===0?{role:'user',content:SYS+'\n\nPlanner: '+m.content}:m);
+ const out=bubble('a','');out.innerHTML='<span class="dot"></span>';
+ const tools=TOOLS.map(t=>({...t,execute:async inp=>{bubble('t','Looking up: '+t.name.replace(/_/g,' ')+(inp&&Object.keys(inp).length?' '+JSON.stringify(inp):''));return t.execute(inp||{})}}));
+ try{const r=await sample(msgs,{tools,cache:false,onText:({text})=>{out.textContent=text}});out.textContent=r.text;hist.push({role:'assistant',content:r.text})}
+ catch(e){out.textContent=e&&e.code==='rate_limited'?'Claude is busy. Try again in a moment.':'Something went wrong asking Claude.';hist.pop()}
+ busy=false;$('#send').disabled=false}
+$('#askf').addEventListener('submit',e=>{e.preventDefault();ask()});
+
+// ---------- scan ----------
+$('#sc').placeholder='Scan or type, e.g. '+gs1String(SKUS[4].gtin,'270331','L241062');
+const GT=Object.fromEntries(SKUS.map(s=>[s.gtin,s]));
+const sel=$('#site');sel.innerHTML=SITES.filter(s=>s.type!=='DC').map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')+SITES.filter(s=>s.type==='DC').map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');
+const YMD=d=>{const x=new Date(today);x.setDate(x.getDate()+d);return String(x.getFullYear()).slice(2)+String(x.getMonth()+1).padStart(2,'0')+String(x.getDate()).padStart(2,'0')};
+let db=null,scans=[],libs=null;
+const loadJs=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+function scanShown(){$('#sc').focus();if(!libs){libs=Promise.allSettled([loadJs('https://unpkg.com/bwip-js@4.5.1/dist/bwip-js-min.js'),loadJs('https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js')]).then(()=>drawLabels())}}
+// sample labels: a transfer lot, a discount lot, a healthy lot, an expired lot
+function sampleLots(){
+ const t=A.find(a=>a.action==='Transfer'),d=A.find(a=>a.action==='Discount');
+ const ok=D.lots.find(l=>ST[l.site].type!=='DC'&&l.days>200&&!A.find(a=>a.lot===l.lot));
+ const L=[t,d,ok].filter(Boolean).map(l=>({lot:l.lot,sku:l.sku,site:l.site,exp:YMD(l.days),tag:A.find(a=>a.lot===l.lot)?'At risk':'Healthy'}));
+ L.push({lot:'L239977',sku:'BW-8230',site:'H-HAL',exp:YMD(-6),tag:'Expired'});
+ return L;
+}
+function drawLabels(){
+ const L=sampleLots();
+ $('#labels').innerHTML=L.map((l,i)=>`<div class="label"><b>${esc(SK[l.sku].name)}</b><canvas id="lb${i}" aria-label="GS1 DataMatrix for lot ${esc(l.lot)}"></canvas><span class="hr">${esc(gs1String(SK[l.sku].gtin,l.exp,l.lot))}</span><span style="font-size:13px">${esc(l.tag)} · ${esc(ST[l.site].name)}</span><button type="button" data-i="${i}">Simulate scan</button></div>`).join('');
+ L.forEach((l,i)=>{try{if(window.bwipjs)bwipjs.toCanvas('lb'+i,{bcid:'gs1datamatrix',text:gs1String(SK[l.sku].gtin,l.exp,l.lot),scale:3,padding:2})}catch(e){}});
+ $('#labels').onclick=e=>{const b=e.target.closest('button[data-i]');if(!b)return;const l=L[+b.dataset.i];sel.value=l.site;const raw=']d201'+SK[l.sku].gtin+'17'+l.exp+'10'+l.lot;$('#sc').value=raw.replace(/^\]d2/,'');handle(raw);window.scrollTo({top:0,behavior:'smooth'})};
+}
+function kv(rows){return '<div class="kv">'+rows.map(([k,v])=>`<span>${esc(k)}</span><span>${v}</span>`).join('')+'</div>'}
+function handle(raw){
+ const p=parseGS1(raw),res=$('#res');
+ if(p.error&&!p.gtin){res.innerHTML=`<div class="res"><p class="st bad">Couldn’t read that barcode: ${esc(p.error)}</p></div>`;return}
+ const sku=p.gtin?GT[p.gtin]:null;
+ const days=p.expiry?Math.round((p.expiry-today)/864e5):null;
+ const inv=p.lot?D.lots.find(l=>l.lot===p.lot):null;
+ const risk=p.lot?A.find(a=>a.lot===p.lot):null;
+ const here=sel.value;
+ let st,cls;
+ if(days!==null&&days<0){st=`Expired ${-days} days ago. Pull from the shelf and quarantine; do not use.`;cls='bad'}
+ else if(!sku){st='GTIN not in the Brightwater catalog. Saved for review.';cls='warn'}
+ else if(inv&&inv.sku!==sku.id){st='Lot belongs to a different product in the system. Check the label.';cls='bad'}
+ else if(risk){st=`At risk: ${risk.left} units projected to expire unused. Agent recommends: ${risk.action}.`;cls='warn'}
+ else if(inv){st='Healthy: this site will use this lot before it expires.';cls='ok'}
+ else{st='Lot not in inventory yet. Recorded as a new count at this site.';cls='warn'}
+ const where=inv&&inv.site!==here?`<p class="muted" style="margin:6px 0 0">System shows this lot at ${esc(ST[inv.site].name)}, not ${esc(ST[here].name)}: location updated on save.</p>`:'';
+ res.innerHTML=`<div class="res"><h3>${sku?esc(sku.name):'Unknown product'}</h3>${kv([['GTIN',esc(p.gtin||'none')+(p.gtin&&!p.gtinOk?' (check digit fails)':'')],['Lot',esc(p.lot||'none')],['Expires',p.expiry?esc(p.expiry.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}))+(days!==null?` (${days} days)`:''):'none on label'],...(p.serial?[['Serial',esc(p.serial)]]:[]),['Site',esc(ST[here].name)]])}<p class="st ${cls}">${esc(st)}</p>${where}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${risk?`<button class="pri" id="r-open">Open recommendation</button>`:''}${p.lot?`<button id="r-ask">Ask the agent about this lot</button>`:''}</div></div>`;
+ if(risk)$('#r-open').onclick=()=>{go('brief');openLot(risk.lot)};
+ if(p.lot)$('#r-ask').onclick=()=>{go('ask');$('#q').value=`I just scanned lot ${p.lot} at ${ST[here].name}. What should I do with it?`;ask()};
+ const rec={gtin:p.gtin||'',lot:p.lot||'',exp:p.expiry?p.expiry.getTime():null,serial:p.serial||'',site:here,product:sku?sku.name:'Unknown',status:cls,at:Date.now()};
+ saveScan(rec);$('#sc').value='';$('#sc').focus();
+}
+async function saveScan(r){
+ if(db){try{await db.collection('scans').add(r)}catch(e){$('#dbst').textContent='Not saved';scans.unshift(r);drawScans()}}
+ else{scans.unshift(r);drawScans()}
+}
+function drawScans(){
+ $('#scans tbody').innerHTML=scans.slice(0,25).map(s=>`<tr><td>${esc(new Date(s.at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}))}</td><td>${esc(s.product)}</td><td>${esc(s.lot)}</td><td>${s.exp?esc(new Date(s.exp).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})):''}</td><td>${esc((ST[s.site]||{}).name||s.site)}</td></tr>`).join('');
+ $('#scans-empty').hidden=scans.length>0;
+}
+$('#scanf').addEventListener('submit',e=>{e.preventDefault();handle($('#sc').value)});
+$('#photo').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const st=$('#ph-st');st.textContent='Reading the label…';
+ try{await libs;if(!window.ZXing)throw new Error('reader');const hints=new Map();hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.DATA_MATRIX,ZXing.BarcodeFormat.CODE_128,ZXing.BarcodeFormat.QR_CODE,ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.UPC_A]);hints.set(ZXing.DecodeHintType.TRY_HARDER,true);
+  const url=URL.createObjectURL(f);const r=await new ZXing.BrowserMultiFormatReader(hints).decodeFromImageUrl(url);URL.revokeObjectURL(url);st.textContent='Read a '+r.getBarcodeFormat?.()+' barcode';st.textContent='Barcode read';handle(r.getText())}
+ catch(err){st.textContent='No barcode found in that photo. Try closer, flatter and well lit.'}
+ e.target.value=''});
+drawScans();
+(window.claude&&window.claude.use?window.claude.use('db'):Promise.resolve(null)).then(x=>{db=x;if(!db){$('#dbst').textContent='Kept on this screen only';return}
+ const t=setTimeout(()=>{$('#dbst').textContent='Saving offline'},10000);
+ db.collection('scans').orderBy('at','desc').limit(25).onSnapshot(s=>{clearTimeout(t);scans=s.docs.map(d=>d.data());drawScans();$('#dbst').textContent='Saved to database'},()=>{clearTimeout(t);$('#dbst').textContent='Not saved'})}).catch(()=>{$('#dbst').textContent='Kept on this screen only'});
+
+// ---------- boot ----------
+render();
+$('#brief').textContent='Connecting to Claude…';
+const fb=setTimeout(()=>{if(!sample){$('#brief').textContent=fallbackBrief()}},8000);
+(window.claude&&window.claude.use?window.claude.use('sample'):Promise.resolve(null)).then(s=>{sample=s;clearTimeout(fb);if(!s){$('#noai').style.display='block';document.querySelectorAll('.badge').forEach(b=>{if(/Claude/.test(b.textContent))b.textContent='Rule-based (Claude offline)'})}brief()}).catch(()=>{clearTimeout(fb);$('#noai').style.display='block';$('#brief').textContent=fallbackBrief()});
+}
+</script></body></html>

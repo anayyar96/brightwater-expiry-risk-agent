@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expiry Risk Agent</title>
+<meta name="claude:search" content="A working demo app for a fictional medical-supply company that finds lots of product about to expire on hospital shelves and recommends what to do with each. A planner reviews a Claude-written morning briefing, opens a lot to see the math and the agent’s reasoning, asks questions in plain English and approves transfers. Looks like an inventory planning tool with a KPI strip, an action table, a detail drawer and an operations log.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F6F8F7,#0B1D23);--panel:light-dark(#FFFFFF,#10272F);--ink:light-dark(#0F2A33,#E8F0EE);--soft:light-dark(#4C5E64,#A9BDBA);--line:light-dark(#DCE5E3,#22414A);--teal:light-dark(#1F7A75,#6FCFC6);--tealbg:light-dark(#E3F2F0,#123A3C);--amber:light-dark(#A85F0A,#F2B05E);--amberbg:light-dark(#FCEFDC,#3A2A14);--red:light-dark(#B3362C,#F08A80);--redbg:light-dark(#FBE5E2,#3D1E1B);--bar:#0F2A33}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Space Grotesk',Arial,sans-serif;margin:0;line-height:1.1}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--panel);padding:9px 14px;min-height:40px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,tr:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+button.pri{background:#1F7A75;border-color:#1F7A75;color:#fff;font-weight:600}
+button.pri:disabled{opacity:.5;cursor:default}
+header{background:var(--bar);color:#F6F8F7;padding:12px max(3vw,16px);display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header .brand{display:flex;align-items:center;gap:10px;font-family:'Space Grotesk',Arial,sans-serif;font-weight:700;font-size:18px}
+header .app{color:#7FD6CD;font-weight:600}
+header .who{margin-left:auto;color:#C3D6D3;font-size:14px}
+nav{display:flex;gap:4px;background:var(--bar);padding:0 max(3vw,16px);overflow-x:auto}
+nav button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:#C3D6D3;padding:10px 14px;flex:none}
+nav button[aria-selected=true]{color:#fff;border-color:#7FD6CD;font-weight:600}
+main{padding:20px max(3vw,16px) 48px;max-width:1360px;margin:0 auto}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media(max-width:800px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi .v{font-family:'Space Grotesk',Arial,sans-serif;font-size:clamp(26px,3vw,36px);font-weight:700;line-height:1.1}
+.kpi .l{color:var(--soft);font-size:14px}
+.kpi.risk .v{color:var(--amber)}.kpi.good .v{color:var(--teal)}
+.row2{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;margin-top:12px}
+@media(max-width:900px){.row2{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h2{font-size:18px;margin-bottom:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card h2 .sp{margin-left:auto}
+.ai{border-color:var(--teal)}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 8px;border-radius:99px;background:var(--tealbg);color:var(--teal);font-family:Inter,Arial,sans-serif}
+.brief{white-space:pre-wrap;min-height:120px}
+.muted{color:var(--soft);font-size:14px}
+.bars{display:flex;flex-direction:column;gap:10px}
+.bar{display:grid;grid-template-columns:90px minmax(0,1fr) 80px;gap:10px;align-items:center;font-size:14px}
+.bar .t{height:22px;background:var(--tealbg);border-radius:4px;overflow:hidden;display:flex}
+.bar .f{background:var(--amber)}.bar .g{background:var(--teal)}
+.legend{display:flex;gap:14px;font-size:13px;color:var(--soft);margin-top:8px;flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{min-height:36px;padding:6px 12px;border-radius:99px;font-size:14px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;color:var(--soft);font-weight:600;padding:8px;border-bottom:2px solid var(--line);white-space:nowrap}
+td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr.click{cursor:pointer}tbody tr.click:hover{background:var(--tealbg)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.act{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.act.Transfer{background:var(--tealbg);color:var(--teal)}.act.Discount{background:var(--amberbg);color:var(--amber)}.act.Write-off{background:var(--redbg);color:var(--red)}.act.Approved{background:var(--ink);color:var(--bg)}
+.days{font-weight:600}.days.hot{color:var(--red)}
+.drawer{position:fixed;inset:0 0 0 auto;width:min(620px,100%);background:var(--panel);border-left:1px solid var(--line);box-shadow:-12px 0 32px rgba(0,0,0,.18);transform:translateX(100%);transition:transform .25s;z-index:10;display:flex;flex-direction:column}
+.drawer.open{transform:none}
+.drawer .hd{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:flex-start}
+.drawer .hd h2{font-size:20px}
+.drawer .bd{padding:16px 18px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:14px}
+.drawer .ft{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.facts div{background:var(--bg);border-radius:8px;padding:8px 10px}
+.facts b{display:block;font-family:'Space Grotesk',Arial,sans-serif;font-size:20px}
+.facts span{font-size:13px;color:var(--soft)}
+.math{font-size:14px;background:var(--bg);border-radius:8px;padding:10px 12px}
+.math div{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
+.math div.tot{border-top:1px solid var(--line);margin-top:4px;padding-top:6px;font-weight:600}
+textarea{width:100%;min-height:130px;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--bg);font-size:15px}
+.shade{position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:9;display:none}.shade.open{display:block}
+.chat{display:flex;flex-direction:column;gap:10px;min-height:300px}
+.msg{max-width:80ch;padding:10px 14px;border-radius:12px;white-space:pre-wrap}
+.msg.u{align-self:flex-end;background:var(--ink);color:var(--bg)}
+.msg.a{align-self:flex-start;background:var(--panel);border:1px solid var(--line)}
+.msg.t{align-self:flex-start;font-size:13px;color:var(--soft);padding:2px 14px}
+form.ask{display:flex;gap:8px;margin-top:12px}
+form.ask input{flex:1;font-size:16px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--panel);min-height:44px}
+.sugg{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.sugg button{font-size:14px;border-radius:99px}
+.note{font-size:13px;color:var(--soft);margin-top:10px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:20;display:none}
+.toast.on{display:block}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.warn{background:var(--amberbg);color:var(--amber);padding:8px 12px;border-radius:8px;font-size:14px;display:none;margin-bottom:12px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#7FD6CD;animation:p 1s infinite alternate}
+@keyframes p{from{opacity:.3}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+[hidden]{display:none!important}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.filebtn{display:inline-flex;align-items:center;min-height:44px;padding:9px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer;font-weight:600}
+.filebtn:focus-within{outline:3px solid var(--teal)}
+.labels{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.label{background:#fff;color:#111;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px;align-items:flex-start;border:1px solid var(--line)}
+.label canvas{width:96px;height:96px;image-rendering:pixelated}
+.label .hr{font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+.label b{font-size:14px}
+.label button{background:#fff;color:#111;border-color:#ccc}
+.res{border-radius:10px;padding:14px;border:1px solid var(--line);background:var(--bg)}
+.res h3{font-size:18px;margin-bottom:6px}
+.res .st{font-weight:600;margin-top:8px}
+.res .st.bad{color:var(--red)}.res .st.warn{color:var(--amber)}.res .st.ok{color:var(--teal)}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:14px}
+.kv span:nth-child(odd){color:var(--soft)}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#1F7A75"/><path d="M13 6v14M6 13h14" stroke="#F6F8F7" stroke-width="3.2" stroke-linecap="round"/></svg>Brightwater Medical</div>
+ <span class="app">Expiry Risk Agent</span>
+ <span class="who" id="who"></span>
+</header>
+<nav role="tablist">
+ <button role="tab" id="t-brief" aria-selected="true" data-v="brief">Morning briefing</button>
+ <button role="tab" id="t-scan" aria-selected="false" data-v="scan">Scan a lot</button>
+ <button role="tab" id="t-ask" aria-selected="false" data-v="ask">Ask the agent</button>
+ <button role="tab" id="t-ops" aria-selected="false" data-v="ops">Operations log</button>
+</nav>
+<main>
+<p class="warn" id="noai">Claude isn’t connected in this view, so the agent shows its rule-based explanations instead.</p>
+
+<section id="v-brief">
+ <div class="kpis">
+  <div class="kpi risk"><div class="v" id="k-lots">0</div><div class="l">lots at risk in the next 120 days</div></div>
+  <div class="kpi risk"><div class="v" id="k-val">$0</div><div class="l">projected to expire unused</div></div>
+  <div class="kpi good"><div class="v" id="k-rec">$0</div><div class="l">recoverable with recommended actions</div></div>
+  <div class="kpi good"><div class="v" id="k-app">$0</div><div class="l" id="k-appl">approved so far today</div></div>
+ </div>
+ <div class="row2">
+  <div class="card ai">
+   <h2>Today’s briefing <span class="badge">Written by Claude</span><button class="sp" id="regen">Refresh</button></h2>
+   <div class="brief" id="brief" aria-live="polite"></div>
+  </div>
+  <div class="card">
+   <h2>Exposure by days to expiry</h2>
+   <div class="bars" id="bars"></div>
+   <div class="legend"><span><i style="background:var(--amber)"></i>Still at risk</span><span><i style="background:var(--teal)"></i>Recovered by approved actions</span></div>
+  </div>
+ </div>
+ <div class="card" style="margin-top:12px">
+  <h2>Recommended actions <span class="sp chips" id="chips"></span></h2>
+  <div class="scroll"><table id="tbl"><thead><tr><th>Lot</th><th>Product</th><th>Location</th><th class="n">Days left</th><th class="n">Unused units</th><th class="n">At risk</th><th>Recommendation</th></tr></thead><tbody></tbody></table></div>
+  <p class="note">Fictional company and sample data. Showing 15 of 120 consigned sites.</p>
+ </div>
+</section>
+
+<section id="v-scan" hidden>
+ <div class="row2" style="margin-top:0">
+  <div class="card">
+   <h2>Scan a lot <span class="badge">GS1 barcode: GTIN, lot, expiry</span></h2>
+   <p class="muted">Use a USB or Bluetooth scanner (it types into the box), paste a barcode string, or take a photo of the label.</p>
+   <label class="muted" for="site">I’m scanning at</label>
+   <select id="site" style="width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--panel);margin:4px 0 10px;font-size:16px"></select>
+   <form class="ask" id="scanf" style="margin-top:0"><input id="sc" autocomplete="off" spellcheck="false" placeholder="Scan or type, e.g. (01)00850124000013(17)270331(10)L241062"><button class="pri">Read</button></form>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center"><label class="filebtn" for="photo">Scan from a photo</label><input type="file" id="photo" accept="image/*" capture="environment" class="vh"><span class="muted" id="ph-st"></span></div>
+   <div id="res" style="margin-top:14px" aria-live="polite"></div>
+  </div>
+  <div class="card">
+   <h2>Recent scans <span class="badge" id="dbst">Saved</span></h2>
+   <div class="scroll"><table id="scans"><thead><tr><th>Time</th><th>Product</th><th>Lot</th><th>Expires</th><th>Site</th></tr></thead><tbody></tbody></table></div>
+   <p class="muted" id="scans-empty">No scans yet.</p>
+  </div>
+ </div>
+ <div class="card" style="margin-top:12px">
+  <h2>Sample labels to test with</h2>
+  <p class="muted">GS1 DataMatrix labels for lots in the sample data. Scan one from another screen or a printout, or press Simulate.</p>
+  <div class="labels" id="labels"></div>
+ </div>
+</section>
+
+<section id="v-ask" hidden>
+ <div class="card">
+  <h2>Ask the agent <span class="badge">Claude with live inventory tools</span></h2>
+  <p class="muted">The agent can look up lots, usage by site and recommendations. It can’t approve or move stock: you do that.</p>
+  <div class="sugg" id="sugg"></div>
+  <div class="chat" id="chat" aria-live="polite"></div>
+  <form class="ask" id="askf"><input id="q" autocomplete="off" placeholder="Ask about any lot, product or hospital"><button class="pri" id="send">Ask</button></form>
+ </div>
+</section>
+
+<section id="v-ops" hidden>
+ <div class="card">
+  <h2>Transfer orders created today <span class="badge">Posts to ERP</span></h2>
+  <div class="scroll"><table id="tos"><thead><tr><th>Order</th><th>Lot</th><th>Product</th><th>From</th><th>To</th><th class="n">Units</th><th class="n">Value</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+  <p class="muted" id="tos-empty">No orders yet. Approve a recommendation on the briefing.</p>
+ </div>
+ <div class="grid2">
+  <div class="card"><h2>Audit trail</h2><div id="audit" class="muted">Nothing approved yet.</div></div>
+  <div class="card"><h2>Lot trace</h2>
+   <form class="ask" id="tracef" style="margin-top:0"><input id="tq" placeholder="Lot number, e.g. L240123" autocomplete="off"><button>Trace</button></form>
+   <div id="trace" class="note"></div>
+  </div>
+ </div>
+ <p class="note" style="text-align:right"><button id="reset">Reset demo</button></p>
+</section>
+</main>
+
+<div class="shade" id="shade"></div>
+<aside class="drawer" id="drawer" aria-hidden="true">
+ <div class="hd"><div style="flex:1"><div class="muted" id="d-sub"></div><h2 id="d-title"></h2></div><button id="d-close" aria-label="Close">Close</button></div>
+ <div class="bd">
+  <div class="facts" id="d-facts"></div>
+  <div><h3 style="font-size:16px;margin-bottom:6px">The math</h3><div class="math" id="d-math"></div></div>
+  <div><h3 style="font-size:16px;margin-bottom:6px">Recommendation</h3><div id="d-rec"></div></div>
+  <div class="card ai" style="padding:12px 14px"><h2 style="font-size:16px">Agent’s reasoning <span class="badge">Claude</span></h2><div id="d-why" class="brief" style="min-height:60px" aria-live="polite"></div></div>
+  <div id="d-notewrap"><h3 style="font-size:16px;margin-bottom:6px" id="d-notel">Draft note</h3><textarea id="d-note" aria-label="Draft note"></textarea></div>
+ </div>
+ <div class="ft"><button class="pri" id="d-ok">Approve</button><button id="d-no">Not now</button><span class="muted" id="d-st"></span></div>
+</aside>
+<div class="toast" id="toast" role="status"></div>
