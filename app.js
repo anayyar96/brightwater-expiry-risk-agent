@@ -37,7 +37,7 @@ function render(){
  $('#chips').innerHTML=acts.map(x=>`<button aria-pressed="${x===filter}" data-f="${x}">${x==='All'?'All':x==='Write-off'?'Write-off':x+'s'} (${x==='All'?A.length:A.filter(a=>a.action===x).length})</button>`).join('');
  const rows=A.filter(a=>filter==='All'||a.action===filter);
  $('#tbl tbody').innerHTML=rows.map(a=>{const s=SK[a.sku];return`<tr class="click" tabindex="0" data-lot="${a.lot}"><td>${a.lot}</td><td>${esc(s.name)}</td><td>${esc(ST[a.site].name)}</td><td class="n"><span class="days ${a.days<45?'hot':''}">${a.days}</span></td><td class="n">${a.left.toLocaleString()}</td><td class="n">${usd(a.value)}</td><td>${approved[a.lot]?'<span class="act Approved">Approved</span> ':''}<span class="act ${a.action}">${a.action==='Transfer'?'Transfer to '+esc(ST[a.to[0].site].name)+(a.to.length>1?' +1':''):a.action==='Discount'?'Sell at discount':'Write off, fix par'}</span></td></tr>`}).join('');
- renderOps();
+ renderOps();renderCfo();
 }
 $('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;filter=b.dataset.f;render()});
 $('#tbl').addEventListener('click',e=>{const r=e.target.closest('tr[data-lot]');if(r)openLot(r.dataset.lot)});
@@ -94,6 +94,29 @@ $('#d-ok').addEventListener('click',()=>{const a=cur;if(!a)return;
  approved[a.lot]={at,by:'Supply planner',note:$('#d-note').value,why:$('#d-why').textContent,orders};save();
  toast(`${a.action==='Transfer'?'Transfer':a.action==='Discount'?'Discount offer':'Write-off'} approved for lot ${a.lot}`);closeLot();render()});
 
+// ---------- CFO dashboard ----------
+function renderCfo(){
+ const ok=a=>!!approved[a.lot];
+ const tot=A.reduce((x,a)=>x+a.value,0);
+ const got=A.filter(ok).reduce((x,a)=>x+a.recovered,0);
+ const pend=A.filter(a=>!ok(a)).reduce((x,a)=>x+a.recovered,0);
+ const loss=tot-got-pend;
+ const reserve=A.filter(a=>a.action==='Write-off').reduce((x,a)=>x+a.value,0);
+ $('#cfo-head').textContent=got>0?`${k(got)} of ${k(tot)} in expiring stock recovered so far, ${k(pend)} more awaiting approval`:`${k(tot)} of stock will expire unused in the next 120 days; ${k(pend)} of it is recoverable`;
+ $('#cfo-kpis').innerHTML=[['risk',k(tot),'stock projected to expire unused'],['good',k(got),'recovered by approved actions'],['',k(pend),'recoverable, awaiting approval'],['risk',k(loss),'unavoidable write-off (incl. discount loss)']].map(([c,v,l])=>`<div class="kpi ${c}"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+ const W=[[0,30],[31,60],[61,90],[91,120]].map(([lo,hi],i)=>{const xs=A.filter(a=>a.days>=lo&&a.days<=hi);const g=xs.filter(ok).reduce((x,a)=>x+a.recovered,0),p=xs.filter(a=>!ok(a)).reduce((x,a)=>x+a.recovered,0),v=xs.reduce((x,a)=>x+a.value,0);const d=new Date(today);d.setDate(d.getDate()+hi);return{g,p,f:v-g-p,v,m:(i?'By ':'Next 30 days, to ')+d.toLocaleDateString('en-US',{month:'short',day:'numeric'})}});
+ const mx=Math.max(...W.map(w=>w.v),1);
+ $('#cfo-cols').innerHTML=W.map(w=>`<div class="col"><div class="v">${k(w.v)}</div><div class="stk" style="height:${(w.v/mx*170).toFixed(0)}px" role="img" aria-label="${k(w.v)} at risk: ${k(w.g)} recovered, ${k(w.p)} awaiting approval, ${k(w.f)} written off"><div style="height:${(w.g/(w.v||1)*100).toFixed(1)}%;background:var(--teal)"></div><div class="p" style="height:${(w.p/(w.v||1)*100).toFixed(1)}%"></div><div style="height:${(w.f/(w.v||1)*100).toFixed(1)}%;background:var(--amber)"></div></div><div class="m">${esc(w.m)}</div></div>`).join('');
+ const bs={};A.forEach(a=>{const s=bs[a.site]||(bs[a.site]={v:0,g:0});s.v+=a.value;if(ok(a))s.g+=a.recovered});
+ const rows=Object.entries(bs).sort((x,y)=>y[1].v-x[1].v).slice(0,6),smx=rows.length?rows[0][1].v:1;
+ $('#cfo-sites').innerHTML=rows.map(([id,s])=>`<div class="srow"><span>${esc(ST[id].name)}</span><div class="t" style="width:${(s.v/smx*100).toFixed(1)}%"><div class="g" style="width:${(s.g/s.v*100).toFixed(1)}%"></div><div class="f" style="flex:1"></div></div><span class="n" style="text-align:right">${k(s.v-s.g)}</span></div>`).join('');
+ const par=[...new Set(A.filter(a=>a.par).map(a=>ST[a.site].name))];
+ const np=A.filter(a=>a.par).length;
+ $('#cfo-par').textContent=`Root cause: ${np===A.length?'every':np+' of '+A.length} at-risk lot${np===1?'':'s'} sat at a site holding more than 90 days of usage, across ${par.length} sites. Lowering those par levels stops the next round. Write-off reserve needed for lots too close to expiry to save: ${usd(reserve)}.`;
+ const bp={};A.forEach(a=>{const s=bp[a.sku]||(bp[a.sku]={n:0,v:0,g:0});s.n++;s.v+=a.value;if(ok(a))s.g+=a.recovered});
+ $('#cfo-prod tbody').innerHTML=Object.entries(bp).sort((x,y)=>y[1].v-x[1].v).slice(0,6).map(([id,s])=>`<tr><td>${esc(SK[id].name)}</td><td class="n">${s.n}</td><td class="n">${usd(s.v)}</td><td class="n">${usd(s.g)}</td><td class="n">${usd(s.v-s.g)}</td></tr>`).join('');
+}
+
 // ---------- operations ----------
 function renderOps(){
  const list=A.filter(a=>approved[a.lot]).flatMap(a=>approved[a.lot].orders.map(o=>({...o,lot:a.lot,sku:a.sku,at:approved[a.lot].at})));
@@ -110,7 +133,7 @@ $('#reset').addEventListener('click',()=>{approved={};save();render();toast('Dem
 // ---------- tabs ----------
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;
  for(const t of document.querySelectorAll('nav button'))t.setAttribute('aria-selected',t===b);
- for(const v of ['brief','scan','ask','ops'])$('#v-'+v).hidden=v!==b.dataset.v;
+ for(const v of ['brief','scan','ask','ops','cfo'])$('#v-'+v).hidden=v!==b.dataset.v;
  if(b.dataset.v==='ask')$('#q').focus();if(b.dataset.v==='scan')scanShown()});
 function go(v){const b=document.querySelector('nav button[data-v='+v+']');if(b)b.click()}
 

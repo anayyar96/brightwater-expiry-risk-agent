@@ -94,6 +94,17 @@ form.ask input{flex:1;font-size:16px;border:1px solid var(--line);border-radius:
 @keyframes p{from{opacity:.3}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 [hidden]{display:none!important}
+.cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:end;height:240px;margin-top:6px}
+.col{display:flex;flex-direction:column;align-items:stretch;gap:6px;height:100%;justify-content:flex-end}
+.stk{display:flex;flex-direction:column-reverse;border-radius:6px 6px 0 0;overflow:hidden;min-height:2px}
+.stk div{transition:height .4s}
+.col .v{font-weight:600;font-size:14px;text-align:center}
+.col .m{font-size:13px;color:var(--soft);text-align:center}
+.hatch,.stk .p{background:repeating-linear-gradient(135deg,var(--teal) 0 3px,var(--tealbg) 3px 8px)}
+.legend i.hatch{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.srow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 70px;gap:10px;align-items:center;font-size:14px}
+.srow .t{height:16px;border-radius:4px;background:var(--tealbg);display:flex;overflow:hidden}
+.srow .t .g{background:var(--teal)}.srow .t .f{background:var(--amber)}
 .vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 .filebtn{display:inline-flex;align-items:center;min-height:44px;padding:9px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer;font-weight:600}
 .filebtn:focus-within{outline:3px solid var(--teal)}
@@ -122,6 +133,7 @@ form.ask input{flex:1;font-size:16px;border:1px solid var(--line);border-radius:
  <button role="tab" id="t-scan" aria-selected="false" data-v="scan">Scan a lot</button>
  <button role="tab" id="t-ask" aria-selected="false" data-v="ask">Ask the agent</button>
  <button role="tab" id="t-ops" aria-selected="false" data-v="ops">Operations log</button>
+ <button role="tab" id="t-cfo" aria-selected="false" data-v="cfo">CFO dashboard</button>
 </nav>
 <main>
 <p class="warn" id="noai">Claude isn’t connected in this view, so the agent shows its rule-based explanations instead.</p>
@@ -200,7 +212,32 @@ form.ask input{flex:1;font-size:16px;border:1px solid var(--line);border-radius:
  </div>
  <p class="note" style="text-align:right"><button id="reset">Reset demo</button></p>
 </section>
+<section id="v-cfo" hidden>
+ <div class="card" style="padding:20px 22px">
+  <p class="muted" style="margin:0 0 4px">Finance view · expiry exposure, next 120 days</p>
+  <h2 id="cfo-head" style="font-size:clamp(22px,2.6vw,32px);margin:0 0 14px"></h2>
+  <div class="kpis" id="cfo-kpis"></div>
+ </div>
+ <div class="row2">
+  <div class="card">
+   <h2>Exposure by month of expiry</h2>
+   <div class="cols" id="cfo-cols"></div>
+   <div class="legend"><span><i style="background:var(--teal)"></i>Recovered (approved)</span><span><i class="hatch"></i>Recoverable, awaiting approval</span><span><i style="background:var(--amber)"></i>Will be written off</span></div>
+  </div>
+  <div class="card">
+   <h2>Where the exposure sits</h2>
+   <div id="cfo-sites" class="bars"></div>
+   <p class="note" id="cfo-par"></p>
+  </div>
+ </div>
+ <div class="card" style="margin-top:12px">
+  <h2>Products driving the exposure</h2>
+  <div class="scroll"><table id="cfo-prod"><thead><tr><th>Product</th><th class="n">Lots</th><th class="n">At risk</th><th class="n">Recovered</th><th class="n">Still exposed</th></tr></thead><tbody></tbody></table></div>
+  <p class="note">Fictional company and sample data. Updates live as the planner approves actions. In production this is a NetSuite role dashboard built on lot, expiry and usage data.</p>
+ </div>
+</section>
 </main>
+
 
 <div class="shade" id="shade"></div>
 <aside class="drawer" id="drawer" aria-hidden="true">
@@ -366,7 +403,7 @@ function render(){
  $('#chips').innerHTML=acts.map(x=>`<button aria-pressed="${x===filter}" data-f="${x}">${x==='All'?'All':x==='Write-off'?'Write-off':x+'s'} (${x==='All'?A.length:A.filter(a=>a.action===x).length})</button>`).join('');
  const rows=A.filter(a=>filter==='All'||a.action===filter);
  $('#tbl tbody').innerHTML=rows.map(a=>{const s=SK[a.sku];return`<tr class="click" tabindex="0" data-lot="${a.lot}"><td>${a.lot}</td><td>${esc(s.name)}</td><td>${esc(ST[a.site].name)}</td><td class="n"><span class="days ${a.days<45?'hot':''}">${a.days}</span></td><td class="n">${a.left.toLocaleString()}</td><td class="n">${usd(a.value)}</td><td>${approved[a.lot]?'<span class="act Approved">Approved</span> ':''}<span class="act ${a.action}">${a.action==='Transfer'?'Transfer to '+esc(ST[a.to[0].site].name)+(a.to.length>1?' +1':''):a.action==='Discount'?'Sell at discount':'Write off, fix par'}</span></td></tr>`}).join('');
- renderOps();
+ renderOps();renderCfo();
 }
 $('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;filter=b.dataset.f;render()});
 $('#tbl').addEventListener('click',e=>{const r=e.target.closest('tr[data-lot]');if(r)openLot(r.dataset.lot)});
@@ -423,6 +460,29 @@ $('#d-ok').addEventListener('click',()=>{const a=cur;if(!a)return;
  approved[a.lot]={at,by:'Supply planner',note:$('#d-note').value,why:$('#d-why').textContent,orders};save();
  toast(`${a.action==='Transfer'?'Transfer':a.action==='Discount'?'Discount offer':'Write-off'} approved for lot ${a.lot}`);closeLot();render()});
 
+// ---------- CFO dashboard ----------
+function renderCfo(){
+ const ok=a=>!!approved[a.lot];
+ const tot=A.reduce((x,a)=>x+a.value,0);
+ const got=A.filter(ok).reduce((x,a)=>x+a.recovered,0);
+ const pend=A.filter(a=>!ok(a)).reduce((x,a)=>x+a.recovered,0);
+ const loss=tot-got-pend;
+ const reserve=A.filter(a=>a.action==='Write-off').reduce((x,a)=>x+a.value,0);
+ $('#cfo-head').textContent=got>0?`${k(got)} of ${k(tot)} in expiring stock recovered so far, ${k(pend)} more awaiting approval`:`${k(tot)} of stock will expire unused in the next 120 days; ${k(pend)} of it is recoverable`;
+ $('#cfo-kpis').innerHTML=[['risk',k(tot),'stock projected to expire unused'],['good',k(got),'recovered by approved actions'],['',k(pend),'recoverable, awaiting approval'],['risk',k(loss),'unavoidable write-off (incl. discount loss)']].map(([c,v,l])=>`<div class="kpi ${c}"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+ const W=[[0,30],[31,60],[61,90],[91,120]].map(([lo,hi],i)=>{const xs=A.filter(a=>a.days>=lo&&a.days<=hi);const g=xs.filter(ok).reduce((x,a)=>x+a.recovered,0),p=xs.filter(a=>!ok(a)).reduce((x,a)=>x+a.recovered,0),v=xs.reduce((x,a)=>x+a.value,0);const d=new Date(today);d.setDate(d.getDate()+hi);return{g,p,f:v-g-p,v,m:(i?'By ':'Next 30 days, to ')+d.toLocaleDateString('en-US',{month:'short',day:'numeric'})}});
+ const mx=Math.max(...W.map(w=>w.v),1);
+ $('#cfo-cols').innerHTML=W.map(w=>`<div class="col"><div class="v">${k(w.v)}</div><div class="stk" style="height:${(w.v/mx*170).toFixed(0)}px" role="img" aria-label="${k(w.v)} at risk: ${k(w.g)} recovered, ${k(w.p)} awaiting approval, ${k(w.f)} written off"><div style="height:${(w.g/(w.v||1)*100).toFixed(1)}%;background:var(--teal)"></div><div class="p" style="height:${(w.p/(w.v||1)*100).toFixed(1)}%"></div><div style="height:${(w.f/(w.v||1)*100).toFixed(1)}%;background:var(--amber)"></div></div><div class="m">${esc(w.m)}</div></div>`).join('');
+ const bs={};A.forEach(a=>{const s=bs[a.site]||(bs[a.site]={v:0,g:0});s.v+=a.value;if(ok(a))s.g+=a.recovered});
+ const rows=Object.entries(bs).sort((x,y)=>y[1].v-x[1].v).slice(0,6),smx=rows.length?rows[0][1].v:1;
+ $('#cfo-sites').innerHTML=rows.map(([id,s])=>`<div class="srow"><span>${esc(ST[id].name)}</span><div class="t" style="width:${(s.v/smx*100).toFixed(1)}%"><div class="g" style="width:${(s.g/s.v*100).toFixed(1)}%"></div><div class="f" style="flex:1"></div></div><span class="n" style="text-align:right">${k(s.v-s.g)}</span></div>`).join('');
+ const par=[...new Set(A.filter(a=>a.par).map(a=>ST[a.site].name))];
+ const np=A.filter(a=>a.par).length;
+ $('#cfo-par').textContent=`Root cause: ${np===A.length?'every':np+' of '+A.length} at-risk lot${np===1?'':'s'} sat at a site holding more than 90 days of usage, across ${par.length} sites. Lowering those par levels stops the next round. Write-off reserve needed for lots too close to expiry to save: ${usd(reserve)}.`;
+ const bp={};A.forEach(a=>{const s=bp[a.sku]||(bp[a.sku]={n:0,v:0,g:0});s.n++;s.v+=a.value;if(ok(a))s.g+=a.recovered});
+ $('#cfo-prod tbody').innerHTML=Object.entries(bp).sort((x,y)=>y[1].v-x[1].v).slice(0,6).map(([id,s])=>`<tr><td>${esc(SK[id].name)}</td><td class="n">${s.n}</td><td class="n">${usd(s.v)}</td><td class="n">${usd(s.g)}</td><td class="n">${usd(s.v-s.g)}</td></tr>`).join('');
+}
+
 // ---------- operations ----------
 function renderOps(){
  const list=A.filter(a=>approved[a.lot]).flatMap(a=>approved[a.lot].orders.map(o=>({...o,lot:a.lot,sku:a.sku,at:approved[a.lot].at})));
@@ -439,7 +499,7 @@ $('#reset').addEventListener('click',()=>{approved={};save();render();toast('Dem
 // ---------- tabs ----------
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;
  for(const t of document.querySelectorAll('nav button'))t.setAttribute('aria-selected',t===b);
- for(const v of ['brief','scan','ask','ops'])$('#v-'+v).hidden=v!==b.dataset.v;
+ for(const v of ['brief','scan','ask','ops','cfo'])$('#v-'+v).hidden=v!==b.dataset.v;
  if(b.dataset.v==='ask')$('#q').focus();if(b.dataset.v==='scan')scanShown()});
 function go(v){const b=document.querySelector('nav button[data-v='+v+']');if(b)b.click()}
 
