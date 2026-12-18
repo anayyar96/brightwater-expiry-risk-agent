@@ -210,12 +210,12 @@ select.in,input.in{min-height:44px;border:1px solid var(--line);border-radius:8p
  <div class="kpis">
   <div class="kpi risk"><div class="v" id="k-lots">0</div><div class="l">lots won’t be used before they expire</div></div>
   <div class="kpi risk"><div class="v" id="k-val">$0</div><div class="l">projected to expire on the shelf</div></div>
-  <div class="kpi good"><div class="v" id="k-rec">$0</div><div class="l">recoverable with recommended actions</div></div>
+  <div class="kpi good"><div class="v" id="k-rec">0</div><div class="l">actions approved today</div></div>
   <div class="kpi"><div class="v" id="k-exp">0</div><div class="l" id="k-expl">expired lots still on a shelf</div></div>
  </div>
  <div class="row2">
   <div class="card ai"><h2>Today’s expiry briefing <span class="badge">Written by Claude</span><button class="sp" id="regen">Refresh</button></h2><div class="brief" id="brief" aria-live="polite"></div></div>
-  <div class="card"><h2>Exposure by days to expiry</h2><div class="bars" id="bars"></div><div class="legend"><span><i style="background:var(--amber)"></i>Still at risk</span><span><i style="background:var(--teal)"></i>Recovered by approved actions</span></div></div>
+  <div class="card"><h2>Exposure by days to expiry</h2><div class="bars" id="bars"></div></div>
  </div>
  <div class="card" style="margin-top:12px">
   <h2>Recommended actions <span class="sp chips" id="chips"></span></h2>
@@ -241,10 +241,10 @@ select.in,input.in{min-height:44px;border:1px solid var(--line);border-radius:8p
   <div class="kpis" id="cfo-kpis"></div>
  </div>
  <div class="row2">
-  <div class="card"><h2>Exposure by month of expiry</h2><div class="cols" id="cfo-cols"></div><div class="legend"><span><i style="background:var(--teal)"></i>Recovered (approved)</span><span><i class="hatch"></i>Recoverable, awaiting approval</span><span><i style="background:var(--amber)"></i>Will be written off</span></div></div>
+  <div class="card"><h2>Exposure by month of expiry</h2><div class="cols" id="cfo-cols"></div></div>
   <div class="card"><h2>By department</h2><div id="cfo-dept" class="bars"></div><p class="note" id="cfo-note"></p></div>
  </div>
- <div class="card" style="margin-top:12px"><h2>Products driving the exposure</h2><div class="scroll"><table id="cfo-prod"><thead><tr><th>Product</th><th class="n">Lots</th><th class="n">At risk</th><th class="n">Recovered</th><th class="n">Still exposed</th></tr></thead><tbody></tbody></table></div><p class="note">Fictional hospital and sample data. Updates live as actions are approved.</p></div>
+ <div class="card" style="margin-top:12px"><h2>Products driving the exposure</h2><div class="scroll"><table id="cfo-prod"><thead><tr><th>Product</th><th class="n">Lots</th><th class="n">Units expiring</th><th class="n">At risk</th></tr></thead><tbody></tbody></table></div><p class="note">Fictional hospital and sample data. Updates live as items are scanned and actions are approved.</p></div>
 </section>
 
 <section id="v-activity" hidden>

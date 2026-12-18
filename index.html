@@ -210,12 +210,12 @@ select.in,input.in{min-height:44px;border:1px solid var(--line);border-radius:8p
  <div class="kpis">
   <div class="kpi risk"><div class="v" id="k-lots">0</div><div class="l">lots won’t be used before they expire</div></div>
   <div class="kpi risk"><div class="v" id="k-val">$0</div><div class="l">projected to expire on the shelf</div></div>
-  <div class="kpi good"><div class="v" id="k-rec">$0</div><div class="l">recoverable with recommended actions</div></div>
+  <div class="kpi good"><div class="v" id="k-rec">0</div><div class="l">actions approved today</div></div>
   <div class="kpi"><div class="v" id="k-exp">0</div><div class="l" id="k-expl">expired lots still on a shelf</div></div>
  </div>
  <div class="row2">
   <div class="card ai"><h2>Today’s expiry briefing <span class="badge">Written by Claude</span><button class="sp" id="regen">Refresh</button></h2><div class="brief" id="brief" aria-live="polite"></div></div>
-  <div class="card"><h2>Exposure by days to expiry</h2><div class="bars" id="bars"></div><div class="legend"><span><i style="background:var(--amber)"></i>Still at risk</span><span><i style="background:var(--teal)"></i>Recovered by approved actions</span></div></div>
+  <div class="card"><h2>Exposure by days to expiry</h2><div class="bars" id="bars"></div></div>
  </div>
  <div class="card" style="margin-top:12px">
   <h2>Recommended actions <span class="sp chips" id="chips"></span></h2>
@@ -241,10 +241,10 @@ select.in,input.in{min-height:44px;border:1px solid var(--line);border-radius:8p
   <div class="kpis" id="cfo-kpis"></div>
  </div>
  <div class="row2">
-  <div class="card"><h2>Exposure by month of expiry</h2><div class="cols" id="cfo-cols"></div><div class="legend"><span><i style="background:var(--teal)"></i>Recovered (approved)</span><span><i class="hatch"></i>Recoverable, awaiting approval</span><span><i style="background:var(--amber)"></i>Will be written off</span></div></div>
+  <div class="card"><h2>Exposure by month of expiry</h2><div class="cols" id="cfo-cols"></div></div>
   <div class="card"><h2>By department</h2><div id="cfo-dept" class="bars"></div><p class="note" id="cfo-note"></p></div>
  </div>
- <div class="card" style="margin-top:12px"><h2>Products driving the exposure</h2><div class="scroll"><table id="cfo-prod"><thead><tr><th>Product</th><th class="n">Lots</th><th class="n">At risk</th><th class="n">Recovered</th><th class="n">Still exposed</th></tr></thead><tbody></tbody></table></div><p class="note">Fictional hospital and sample data. Updates live as actions are approved.</p></div>
+ <div class="card" style="margin-top:12px"><h2>Products driving the exposure</h2><div class="scroll"><table id="cfo-prod"><thead><tr><th>Product</th><th class="n">Lots</th><th class="n">Units expiring</th><th class="n">At risk</th></tr></thead><tbody></tbody></table></div><p class="note">Fictional hospital and sample data. Updates live as items are scanned and actions are approved.</p></div>
 </section>
 
 <section id="v-activity" hidden>
@@ -489,15 +489,15 @@ let sample=null,filter='All';
 const other=d=>d==='ED'?'IR':'ED';
 function recText(a){const s=SK[a.sku];
  if(a.action==='Pull now')return `Expired ${-a.days} days ago and still on the ${a.dept} shelf. Pull it now so it can’t reach a patient.`;
- if(a.action==='Move')return `Move ${a.moveQty} units to ${DN[a.to]}, which uses about ${a.orate} a day and has ${a.oon} on hand that expire sooner. Recovers ${usd(a.recovered)}.`+(a.moveQty<a.left?` The other ${a.left-a.moveQty} units will still expire.`:'');
- if(a.action==='Vendor return')return `Neither department will use ${a.left} units in ${a.days} days. Return them to ${VENDOR} for credit (about 50%, ${usd(a.recovered)}) while there’s still shelf life left.`;
+ if(a.action==='Move')return `Move ${a.moveQty} units to ${DN[a.to]}, which uses about ${a.orate} a day and has ${a.oon} on hand that expire sooner. They’ll be used before they expire.`+(a.moveQty<a.left?` The other ${a.left-a.moveQty} units will still expire.`:'');
+ if(a.action==='Vendor return')return `Neither department will use ${a.left} units in ${a.days} days. Return them to ${VENDOR} while there’s still shelf life left.`;
  return `Only ${a.days} days left: too late to move or return. Put “use first” stickers on this lot and record the write-off.`}
-function lotFacts(a){const s=SK[a.sku];return{lot:a.lot,product:s.name,unit_cost:s.cost,department:DN[a.dept],units_on_shelf:a.qty,expires:fmtD(a.exp),days_to_expiry:a.days,usage_per_day_in_this_department:a.rate,older_units_used_first:a.ahead,units_this_department_will_use:a.usable,units_projected_to_expire:a.left,value_at_risk:a.value,recommended_action:a.action,recommendation:recText(a),recoverable_value:a.recovered,approved:!!S.approved[a.lot]}}
+function lotFacts(a){const s=SK[a.sku];return{lot:a.lot,product:s.name,unit_cost:s.cost,department:DN[a.dept],units_on_shelf:a.qty,expires:fmtD(a.exp),days_to_expiry:a.days,usage_per_day_in_this_department:a.rate,older_units_used_first:a.ahead,units_this_department_will_use:a.usable,units_projected_to_expire:a.left,value_at_risk:a.value,recommended_action:a.action,recommendation:recText(a),approved:!!S.approved[a.lot]}}
 function renderAgent(){
- const tot=A.reduce((x,a)=>x+a.value,0),rec=A.reduce((x,a)=>x+a.recovered,0);
- $('#k-lots').textContent=A.length;$('#k-val').textContent=k(tot);$('#k-rec').textContent=k(rec);
+ const tot=A.reduce((x,a)=>x+a.value,0);
+ $('#k-lots').textContent=A.length;$('#k-val').textContent=k(tot);$('#k-rec').textContent=Object.keys(S.approved).length;
  const ex=A.filter(a=>a.action==='Pull now').length;$('#k-exp').textContent=ex;$('#k-exp').parentElement.className='kpi '+(ex?'risk':'good');
- const FR=finRows();const W=[[-999,30,'0–30 days'],[31,60,'31–60 days'],[61,90,'61–90 days'],[91,120,'91–120 days']].map(([lo,hi,l])=>{const xs=FR.filter(a=>a.days>=lo&&a.days<=hi);return{l,v:xs.reduce((x,a)=>x+a.value,0),g:xs.filter(a=>a.ok).reduce((x,a)=>x+a.recovered,0)}});
+ const W=[[-999,30,'0–30 days'],[31,60,'31–60 days'],[61,90,'61–90 days'],[91,120,'91–120 days']].map(([lo,hi,l])=>{const xs=A.filter(a=>a.days>=lo&&a.days<=hi);return{l,v:xs.reduce((x,a)=>x+a.value,0),g:0}});
  const mx=Math.max(...W.map(w=>w.v),1);
  $('#bars').innerHTML=W.map(w=>`<div class="bar"><span>${w.l}</span><div class="t" style="width:${(w.v/mx*100).toFixed(1)}%"><div class="g" style="width:${(w.g/(w.v||1)*100).toFixed(1)}%"></div><div class="f" style="flex:1"></div></div><span class="n" style="text-align:right">${k(w.v-w.g)}</span></div>`).join('');
  const acts=['All','Move','Vendor return','Write off','Pull now'];
@@ -509,15 +509,15 @@ function renderAgent(){
 $('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(b){filter=b.dataset.f;renderAgent()}});
 $('#tbl').addEventListener('click',e=>{const r=e.target.closest('tr[data-lot]');if(r)openLot(r.dataset.lot)});
 $('#tbl').addEventListener('keydown',e=>{const r=e.target.closest('tr[data-lot]');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openLot(r.dataset.lot)}});
-function briefData(){const tot=A.reduce((x,a)=>x+a.value,0),rec=A.reduce((x,a)=>x+a.recovered,0);
- return{departments:['Emergency Department','Interventional Radiology'],lots_at_risk:A.length,value_at_risk:Math.round(tot),recoverable:Math.round(rec),expired_lots_still_on_shelf:A.filter(a=>a.action==='Pull now').map(a=>({lot:a.lot,product:SK[a.sku].name,department:a.dept,units:a.qty})),value_at_risk_by_department:DEPTS.map(d=>({department:d.name,value:Math.round(A.filter(a=>a.dept===d.id).reduce((x,a)=>x+a.value,0))})),counts:Object.fromEntries(['Move','Vendor return','Write off','Pull now'].map(x=>[x,A.filter(a=>a.action===x).length])),top_actions:A.filter(a=>a.action!=='Pull now').slice(0,5).map(lotFacts),annual_expired_supply_writeoffs_hospital_wide:3100000}}
+function briefData(){const tot=A.reduce((x,a)=>x+a.value,0);
+ return{departments:['Emergency Department','Interventional Radiology'],lots_at_risk:A.length,value_at_risk:Math.round(tot),expired_lots_still_on_shelf:A.filter(a=>a.action==='Pull now').map(a=>({lot:a.lot,product:SK[a.sku].name,department:a.dept,units:a.qty})),value_at_risk_by_department:DEPTS.map(d=>({department:d.name,value:Math.round(A.filter(a=>a.dept===d.id).reduce((x,a)=>x+a.value,0))})),counts:Object.fromEntries(['Move','Vendor return','Write off','Pull now'].map(x=>[x,A.filter(a=>a.action===x).length])),top_actions:A.filter(a=>a.action!=='Pull now').slice(0,5).map(lotFacts),annual_expired_supply_writeoffs_hospital_wide:3100000}}
 function fallbackBrief(){const b=briefData(),t=A.find(a=>a.action!=='Pull now');const ex=b.expired_lots_still_on_shelf;
- return `${b.lots_at_risk} lots in ED and IR worth ${usd(b.value_at_risk)} will expire on the shelf in the next 120 days at today’s usage. The recommended actions recover about ${usd(b.recoverable)}.${ex.length?`\n\nFirst, pull ${ex.map(e=>e.lot+' ('+e.product+', '+e.department+')').join(', ')}: already expired and still on the shelf.`:''}\n\nBiggest item: lot ${t.lot}, ${SK[t.sku].name} in ${t.dept}. ${recText(t)}`}
+ return `${b.lots_at_risk} lots in ED and IR worth ${usd(b.value_at_risk)} will expire on the shelf in the next 120 days at today’s usage.${ex.length?`\n\nFirst, pull ${ex.map(e=>e.lot+' ('+e.product+', '+e.department+')').join(', ')}: already expired and still on the shelf.`:''}\n\nBiggest item: lot ${t.lot}, ${SK[t.sku].name} in ${t.dept}. ${recText(t)}`}
 let briefSig='';const sig=()=>A.map(a=>a.lot+':'+a.left).join(',');
 async function brief(){const el=$('#brief');briefSig=sig();
  if(!sample){el.textContent=fallbackBrief();return}
  el.innerHTML='<span class="dot"></span> Reviewing '+S.lots.filter(l=>l.qty>0).length+' lots in ED and IR…';
- const prompt=`You are the Expiry Agent for Halverson General Hospital's supply chain team. It watches lot-level on-hand in the Emergency Department (ED) and Interventional Radiology (IR), built from put-away scans and nurse scan-outs.\nWrite this morning's briefing for the supply chain manager, in plain text (no markdown, no asterisks, no headings), at most 120 words, in 3 short paragraphs:\n1) The headline: lots and dollars that will expire on the shelf in the next 120 days, and how much the recommended actions recover.\n2) Anything expired still on a shelf (pull it now), then the two or three actions to approve first, by value: lot, product, department, and the one-line reason.\n3) One pattern worth fixing (for example a department stocking far more of an item than it uses).\nUse only these numbers; do not invent any. Write dollars like $12,400. No patient information.\nDATA:\n${JSON.stringify(briefData())}`;
+ const prompt=`You are the Expiry Agent for Halverson General Hospital's supply chain team. It watches lot-level on-hand in the Emergency Department (ED) and Interventional Radiology (IR), built from put-away scans and nurse scan-outs.\nWrite this morning's briefing for the supply chain manager, in plain text (no markdown, no asterisks, no headings), at most 120 words, in 3 short paragraphs:\n1) The headline: lots and dollars that will expire on the shelf in the next 120 days.\n2) Anything expired still on a shelf (pull it now), then the two or three actions to approve first, by value: lot, product, department, and the one-line reason.\n3) One pattern worth fixing (for example a department stocking far more of an item than it uses).\nUse only these numbers; do not invent any. Write dollars like $12,400. No patient information.\nDATA:\n${JSON.stringify(briefData())}`;
  try{await sample(prompt,{onText:({text})=>{el.textContent=text}})}
  catch(e){el.textContent=fallbackBrief();if(e&&e.code==='not_granted'){sample=null;$('#noai').style.display='block'}}}
 $('#regen').addEventListener('click',brief);
@@ -532,7 +532,7 @@ function fallbackNote(a){const s=SK[a.sku];
  return `Hi, lot ${a.lot} of ${s.name} expires on ${fmtD(a.exp)} and won’t all be used in time. We’ve added “use first” stickers; please reach for this lot before newer ones. Thanks, Supply Chain`}
 async function openLot(id){const a=A.find(x=>x.lot===id);if(!a)return;cur=a;const s=SK[a.sku];
  $('#d-sub').textContent=`Lot ${a.lot} · ${DN[a.dept]}`;$('#d-title').textContent=s.name;
- $('#d-facts').innerHTML=[[a.days<0?'Expired':a.days+' days',a.days<0?'expired '+fmtD(a.exp):'left, expires '+fmtD(a.exp)],[a.qty.toLocaleString(),'units on the shelf'],[a.rate+' / day',`used in ${a.dept} (from scan-outs)`],[a.left.toLocaleString(),'units will expire unused'],[usd(a.value),'value at risk'],[usd(a.recovered),'recoverable']].map(([b,t])=>`<div><b>${b}</b><span>${t}</span></div>`).join('');
+ $('#d-facts').innerHTML=[[a.days<0?'Expired':a.days+' days',a.days<0?'expired '+fmtD(a.exp):'left, expires '+fmtD(a.exp)],[a.qty.toLocaleString(),'units on the shelf'],[a.rate+' / day',`used in ${a.dept} (from scan-outs)`],[a.left.toLocaleString(),'units will expire unused'],[usd(a.value),'value at risk'],[a.usable.toLocaleString(),`units ${a.dept} will use in time`]].map(([b,t])=>`<div><b>${b}</b><span>${t}</span></div>`).join('');
  $('#d-math').innerHTML=a.days<0?`<div><span>Expired on</span><span>${fmtD(a.exp)}</span></div><div class="tot"><span>${a.qty} units × ${usd(s.cost)}</span><span>${usd(a.value)}</span></div>`:`<div><span>Usage ${a.rate}/day × ${a.days} days</span><span>${Math.round(a.rate*a.days).toLocaleString()} units</span></div><div><span>Older lots of this item used first</span><span>− ${a.ahead.toLocaleString()} units</span></div><div><span>Units of this lot ${a.dept} will use</span><span>${a.usable} of ${a.qty}</span></div><div class="tot"><span>Projected to expire × ${usd(s.cost)}</span><span>${usd(a.value)}</span></div>`;
  const cls=a.action==='Move'?'Transfer':a.action==='Vendor return'?'Discount':'Write-off';
  $('#d-rec').innerHTML=`<p style="margin:0 0 6px"><span class="act ${cls}">${esc(a.action==='Move'?'Move to '+a.to:a.action)}</span></p><p style="margin:0">${esc(recText(a))}</p>`;
@@ -551,30 +551,29 @@ function closeLot(){$('#drawer').classList.remove('open');$('#drawer').setAttrib
 $('#d-close').addEventListener('click',closeLot);$('#shade').addEventListener('click',closeLot);$('#d-no').addEventListener('click',closeLot);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&cur)closeLot()});
 $('#d-ok').addEventListener('click',()=>{const a=cur;if(!a)return;const s=SK[a.sku];
- S.approved[a.lot]={at:now(),note:$('#d-note').value,why:$('#d-why').textContent,action:a.action,recovered:a.recovered};
+ S.approved[a.lot]={at:now(),note:$('#d-note').value,why:$('#d-why').textContent,action:a.action};
  const L=S.lots.find(l=>l.lot===a.lot&&l.dept===a.dept);
- if(a.action==='Move'&&L){L.qty-=a.moveQty;S.lots.push({lot:a.lot,dept:a.to,sku:a.sku,qty:a.moveQty,exp:a.exp,src:`Moved from ${a.dept}`});log({type:'Moved',dept:a.dept+'→'+a.to,sku:a.sku,lot:a.lot,qty:a.moveQty,detail:'Approved, '+usd(a.recovered)+' recovered'})}
- else if(a.action==='Vendor return'&&L){L.qty-=a.left;log({type:'Vendor return',dept:a.dept,sku:a.sku,lot:a.lot,qty:a.left,detail:'Approved, about '+usd(a.recovered)+' credit'})}
+ if(a.action==='Move'&&L){L.qty-=a.moveQty;S.lots.push({lot:a.lot,dept:a.to,sku:a.sku,qty:a.moveQty,exp:a.exp,src:`Moved from ${a.dept}`});log({type:'Moved',dept:a.dept+'→'+a.to,sku:a.sku,lot:a.lot,qty:a.moveQty,detail:'Approved'})}
+ else if(a.action==='Vendor return'&&L){L.qty-=a.left;log({type:'Vendor return',dept:a.dept,sku:a.sku,lot:a.lot,qty:a.left,detail:'Approved'})}
  else if(a.action==='Pull now'&&L){const q=L.qty;L.qty=0;log({type:'Pulled (waste)',dept:a.dept,sku:a.sku,lot:a.lot,qty:q,detail:usd(q*s.cost)+' written off'})}
  else log({type:'Use-first flagged',dept:a.dept,sku:a.sku,lot:a.lot,qty:a.left,detail:'Write-off reserve '+usd(a.value)});
  // keep the approved row's numbers for the finance view
- S.approvedRows=S.approvedRows||{};S.approvedRows[a.lot]={lot:a.lot,dept:a.dept,sku:a.sku,days:a.days,value:a.value,recovered:a.recovered,action:a.action};
  save();toast(`Approved for lot ${a.lot}`);closeLot();render()});
 
 // ---------- finance ----------
-function finRows(){const ap=Object.values(S.approvedRows||{});const open=A.filter(a=>!S.approved[a.lot]);return ap.map(r=>({...r,ok:true})).concat(open.map(a=>({lot:a.lot,dept:a.dept,sku:a.sku,days:a.days,value:a.value,recovered:a.recovered,action:a.action,ok:false})))}
-function renderFinance(){const R=finRows();
- const tot=R.reduce((x,a)=>x+a.value,0),got=R.filter(r=>r.ok).reduce((x,a)=>x+a.recovered,0),pend=R.filter(r=>!r.ok).reduce((x,a)=>x+a.recovered,0),loss=tot-got-pend;
- $('#cfo-head').textContent=got>0?`${k(got)} of ${k(tot)} in expiring supplies recovered so far, ${k(pend)} more awaiting approval`:`${k(tot)} of ED and IR supplies will expire on the shelf; ${k(pend)} of it is recoverable`;
- $('#cfo-kpis').innerHTML=[['risk',k(tot),'supplies projected to expire unused'],['good',k(got),'recovered by approved actions'],['',k(pend),'recoverable, awaiting approval'],['risk',k(loss),'unavoidable write-off']].map(([c,v,l])=>`<div class="kpi ${c}"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
- const W=[[-999,30],[31,60],[61,90],[91,120]].map(([lo,hi],i)=>{const xs=R.filter(a=>a.days>=lo&&a.days<=hi);const g=xs.filter(a=>a.ok).reduce((x,a)=>x+a.recovered,0),p=xs.filter(a=>!a.ok).reduce((x,a)=>x+a.recovered,0),v=xs.reduce((x,a)=>x+a.value,0);const d=new Date(today+hi*dayms);return{g,p,f:v-g-p,v,m:(i?'By ':'Now to ')+d.toLocaleDateString('en-US',{month:'short',day:'numeric'})}});
+function renderFinance(){
+ const tot=A.reduce((x,a)=>x+a.value,0);if(S.start==null||tot>S.start){S.start=tot;save()}
+ const ex=A.filter(a=>a.action==='Pull now').length,ap=Object.keys(S.approved).length,drop=S.start-tot;
+ $('#cfo-head').textContent=`${k(tot)} of ED and IR supplies will expire on the shelf in the next 120 days`+(drop>0?`, down from ${k(S.start)} earlier today`:'');
+ $('#cfo-kpis').innerHTML=[['risk',k(tot),'projected to expire on the shelf'],['risk',String(A.length),'lots won’t be used in time'],[ex?'risk':'good',String(ex),'expired lots still on a shelf'],['good',String(ap),'actions approved today']].map(([c,v,l])=>`<div class="kpi ${c}"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+ const W=[[-999,30],[31,60],[61,90],[91,120]].map(([lo,hi],i)=>{const v=A.filter(a=>a.days>=lo&&a.days<=hi).reduce((x,a)=>x+a.value,0);const d=new Date(today+hi*dayms);return{v,m:(i?'By ':'Now to ')+d.toLocaleDateString('en-US',{month:'short',day:'numeric'})}});
  const mx=Math.max(...W.map(w=>w.v),1);
- $('#cfo-cols').innerHTML=W.map(w=>`<div class="col"><div class="v">${k(w.v)}</div><div class="stk" style="height:${(w.v/mx*170).toFixed(0)}px" role="img" aria-label="${k(w.v)} at risk: ${k(w.g)} recovered, ${k(w.p)} awaiting approval, ${k(w.f)} written off"><div style="height:${(w.g/(w.v||1)*100).toFixed(1)}%;background:var(--teal)"></div><div class="p" style="height:${(w.p/(w.v||1)*100).toFixed(1)}%"></div><div style="height:${(w.f/(w.v||1)*100).toFixed(1)}%;background:var(--amber)"></div></div><div class="m">${esc(w.m)}</div></div>`).join('');
- const bd=DEPTS.map(d=>{const xs=R.filter(r=>r.dept===d.id);return{d,v:xs.reduce((x,a)=>x+a.value,0),g:xs.filter(a=>a.ok).reduce((x,a)=>x+a.recovered,0)}}),dmx=Math.max(...bd.map(b=>b.v),1);
- $('#cfo-dept').innerHTML=bd.map(b=>`<div class="srow"><span>${esc(b.d.name)}</span><div class="t" style="width:${(b.v/dmx*100).toFixed(1)}%"><div class="g" style="width:${(b.g/(b.v||1)*100).toFixed(1)}%"></div><div class="f" style="flex:1"></div></div><span class="n" style="text-align:right">${k(b.v-b.g)}</span></div>`).join('');
+ $('#cfo-cols').innerHTML=W.map(w=>`<div class="col"><div class="v">${k(w.v)}</div><div class="stk" style="height:${(w.v/mx*170).toFixed(0)}px;background:var(--amber)" role="img" aria-label="${k(w.v)} at risk"></div><div class="m">${esc(w.m)}</div></div>`).join('');
+ const bd=DEPTS.map(d=>({d,v:A.filter(a=>a.dept===d.id).reduce((x,a)=>x+a.value,0)})),dmx=Math.max(...bd.map(b=>b.v),1);
+ $('#cfo-dept').innerHTML=bd.map(b=>`<div class="srow"><span>${esc(b.d.name)}</span><div class="t" style="width:${(b.v/dmx*100).toFixed(1)}%"><div class="f" style="flex:1"></div></div><span class="n" style="text-align:right">${k(b.v)}</span></div>`).join('');
  $('#cfo-note').textContent=`Hospital-wide, expired supplies cost Halverson about $3.1M a year. ED and IR are the pilot: the same capture and agent extend to every department.`;
- const bp={};R.forEach(a=>{const s=bp[a.sku]||(bp[a.sku]={n:0,v:0,g:0});s.n++;s.v+=a.value;if(a.ok)s.g+=a.recovered});
- $('#cfo-prod tbody').innerHTML=Object.entries(bp).sort((x,y)=>y[1].v-x[1].v).slice(0,6).map(([id,s])=>`<tr><td>${esc(SK[id].name)}</td><td class="n">${s.n}</td><td class="n">${usd(s.v)}</td><td class="n">${usd(s.g)}</td><td class="n">${usd(s.v-s.g)}</td></tr>`).join('');}
+ const bp={};A.forEach(a=>{const s=bp[a.sku]||(bp[a.sku]={n:0,v:0,u:0});s.n++;s.v+=a.value;s.u+=a.left});
+ $('#cfo-prod tbody').innerHTML=Object.entries(bp).sort((x,y)=>y[1].v-x[1].v).slice(0,6).map(([id,s])=>`<tr><td>${esc(SK[id].name)}</td><td class="n">${s.n}</td><td class="n">${s.u.toLocaleString()}</td><td class="n">${usd(s.v)}</td></tr>`).join('');}
 
 // ---------- activity ----------
 function renderActivity(){$('#evs tbody').innerHTML=S.events.slice(0,60).map(e=>`<tr><td>${esc(e.t)}</td><td>${esc(e.type)}</td><td>${esc(e.dept)}</td><td>${esc(SK[e.sku]?SK[e.sku].name:e.sku)}</td><td>${esc(e.lot)}</td><td class="n">${e.qty}</td><td>${esc(e.detail||'')}</td></tr>`).join('');$('#evs-empty').hidden=S.events.length>0}
@@ -594,12 +593,12 @@ const TOOLS=[
  {name:'search_at_risk_lots',description:'Lots in ED or IR projected to expire before they are used (within 120 days), or already expired on a shelf. Optional filters: department (ED, IR or name), product (name or SKU, partial ok), max_days, action (Move, Vendor return, Write off, Pull now).',inputSchema:{type:'object',properties:{department:{type:'string'},product:{type:'string'},max_days:{type:'number'},action:{type:'string'}}},
   execute:i=>{const d=findDept(i.department),p=findSku(i.product);if(i.department&&!d)return{error:'No department matches '+i.department};if(i.product&&!p)return{error:'No product matches '+i.product};
    const r=A.filter(a=>(!d||a.dept===d.id)&&(!p||a.sku===p.id)&&(i.max_days==null||a.days<=i.max_days)&&(!i.action||a.action.toLowerCase()===String(i.action).toLowerCase()));
-   return{count:r.length,total_value_at_risk:Math.round(r.reduce((x,a)=>x+a.value,0)),total_recoverable:Math.round(r.reduce((x,a)=>x+a.recovered,0)),lots:r.slice(0,12).map(a=>({lot:a.lot,product:SK[a.sku].name,department:a.dept,days_left:a.days,units_expiring:a.left,value_at_risk:a.value,action:a.action,approved:!!S.approved[a.lot]}))}}},
+   return{count:r.length,total_value_at_risk:Math.round(r.reduce((x,a)=>x+a.value,0)),lots:r.slice(0,12).map(a=>({lot:a.lot,product:SK[a.sku].name,department:a.dept,days_left:a.days,units_expiring:a.left,value_at_risk:a.value,action:a.action,approved:!!S.approved[a.lot]}))}}},
  {name:'get_lot',description:'Full facts, math and recommendation for one lot number.',inputSchema:{type:'object',properties:{lot:{type:'string'}},required:['lot']},
   execute:i=>{const id=String(i.lot).toUpperCase();const a=A.find(x=>x.lot===id);if(a)return lotFacts(a);const ls=S.lots.filter(x=>x.lot===id);if(ls.length)return{lot:id,product:SK[ls[0].sku].name,locations:ls.map(l=>({department:DN[l.dept],units:l.qty})),expires:fmtD(ls[0].exp),days_to_expiry:daysTo(ls[0].exp),at_risk:false};return{error:'Lot not found'}}},
  {name:'on_hand',description:'Current on-hand by lot, from put-away scans and nurse scan-outs. Optional department and product filters.',inputSchema:{type:'object',properties:{department:{type:'string'},product:{type:'string'}}},
   execute:i=>{const d=findDept(i.department),p=findSku(i.product);return{lots:S.lots.filter(l=>l.qty>0&&(!d||l.dept===d.id)&&(!p||l.sku===p.id)).sort((a,b)=>a.exp-b.exp).slice(0,25).map(l=>({lot:l.lot,product:SK[l.sku].name,department:l.dept,units:l.qty,expires:fmtD(l.exp),days_to_expiry:daysTo(l.exp),usage_per_day:SK[l.sku].use[l.dept]}))}}},
- {name:'summary',description:'Totals for ED and IR: on-hand value, lots and value at risk, recoverable, approved so far, and counts by action.',inputSchema:{type:'object',properties:{}},
+ {name:'summary',description:'Totals for ED and IR: on-hand value, lots and value at risk, approved so far, and counts by action.',inputSchema:{type:'object',properties:{}},
   execute:()=>({...briefData(),top_actions:undefined,on_hand_value:Object.fromEntries(DEPTS.map(d=>[d.id,Math.round(S.lots.filter(l=>l.dept===d.id).reduce((x,l)=>x+l.qty*SK[l.sku].cost,0))])),approved_actions:Object.keys(S.approved).length})}];
 const SYS=`You are the Expiry Agent for Halverson General Hospital's supply chain team. You watch lot-level on-hand in the Emergency Department (ED) and Interventional Radiology (IR), built from GS1 scans at put-away and nurse scan-outs at the point of use. Your job is to stop supplies expiring on the shelf. Use the tools to look up facts before answering; never invent numbers, lots or departments. You cannot approve or move stock: recommend, and tell the user to approve on the Expiry agent tab. Answer in plain text (no markdown, no asterisks), takeaway first, under 120 words. Dollars like $12,400. No patient information. Today is ${T.toDateString()}.`;
 function bubble(c,t){const d=document.createElement('div');d.className='msg '+c;d.textContent=t;$('#chat').appendChild(d);d.scrollIntoView({block:'nearest'});return d}

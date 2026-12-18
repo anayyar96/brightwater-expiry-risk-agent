@@ -9,9 +9,9 @@ A working demo app for **Halverson General Hospital**, a fictional hospital that
 - **Receive to shelf.** Shows today's gap (receipt confirmed, on-hand never updated, no lot or expiry captured), then the fix: scan the GS1 barcode at put-away to record GTIN, lot, expiry and quantity in the right department. Flags short-dated deliveries.
 - **On hand.** Live on-hand by department, product and lot, with days to expiry.
 - **Nurse scan-out.** Nurses scan items as they take them. On-hand drops for that lot, and the nurse is warned if the item is close to expiry, expired (blocked, with a one-tap pull), or if an older lot of the same item is on the shelf. No patient information is recorded.
-- **Expiry agent.** A Claude-written briefing and a ranked list of lots that will expire before they're used, with the math and a recommendation for each: move to the other department, return to the vendor, flag for use-first and write off, or pull now. A person approves every action.
+- **Expiry agent.** A Claude-written briefing and a ranked list of lots that will expire before they're used, with the math and a recommendation for each: move to the other department, return to the vendor, flag for use-first, or pull now. A person approves every action.
 - **Ask the agent.** Plain-English questions answered by Claude using tools over live on-hand data.
-- **Finance view.** Expiring exposure for the next 120 days, recovered, awaiting approval and unavoidable, by month, department and product.
+- **Finance view.** Supplies projected to expire on the shelf in the next 120 days, by month, department and product. Falls live as items are used and actions approved.
 - **Activity log.** Every receipt, scan-out, pull and approved action, plus lot trace.
 
 ## Files
