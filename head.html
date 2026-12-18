@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Expiry Risk Agent</title>
-<meta name="claude:search" content="A working demo app for a fictional medical-supply company that finds lots of product about to expire on hospital shelves and recommends what to do with each. A planner reviews a Claude-written morning briefing, opens a lot to see the math and the agent’s reasoning, asks questions in plain English and approves transfers. Looks like an inventory planning tool with a KPI strip, an action table, a detail drawer and an operations log.">
+<title>Halverson Supply Tracker</title>
+<meta name="claude:search" content="A working demo app for a fictional hospital that tracks medical supplies by lot and expiry in two departments, the Emergency Department and Interventional Radiology. Staff scan GS1 barcodes when stock is put on the shelf, nurses scan items out at the point of use and get near-expiry warnings, and a Claude-powered agent flags lots that will expire before they are used. Looks like a hospital inventory tool with tabs for receiving, on-hand by department, scan-out, an AI briefing, a finance view and an activity log.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap">
 <style>
@@ -121,123 +121,140 @@ form.ask input{flex:1;font-size:16px;border:1px solid var(--line);border-radius:
 .kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:14px}
 .kv span:nth-child(odd){color:var(--soft)}
 </style>
+<style>
+.vs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:12px}
+@media(max-width:900px){.vs{grid-template-columns:minmax(0,1fr)}}
+.card.gap{border-color:var(--red);background:linear-gradient(var(--redbg),var(--redbg)) top/100% 6px no-repeat,var(--panel)}
+.flag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.flag.ok{background:var(--tealbg);color:var(--teal)}.flag.warn{background:var(--amberbg);color:var(--amber)}.flag.bad{background:var(--redbg);color:var(--red)}.flag.none{background:var(--bg);color:var(--soft);border:1px dashed var(--line)}
+.prod{border-top:1px solid var(--line);padding:10px 0}
+.prod:first-of-type{border-top:0}
+.prod .top{display:flex;justify-content:space-between;gap:10px;font-weight:600}
+.prod .lots{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.lotchip{font-size:13px;border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:var(--bg)}
+.lotchip.warn{border-color:var(--amber)}.lotchip.bad{border-color:var(--red);color:var(--red)}
+.dhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.dhead .big{font-family:'Space Grotesk',Arial,sans-serif;font-size:26px;font-weight:700}
+.alert{border-radius:10px;padding:14px 16px;margin-top:12px;border:2px solid}
+.alert.ok{border-color:var(--teal);background:var(--tealbg)}.alert.warn{border-color:var(--amber);background:var(--amberbg)}.alert.bad{border-color:var(--red);background:var(--redbg)}
+.alert h3{font-size:22px;margin-bottom:6px}.alert.ok h3{color:var(--teal)}.alert.warn h3{color:var(--amber)}.alert.bad h3{color:var(--red)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+select.in,input.in{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--panel);font-size:16px}
+</style>
 </head>
 <body>
 <header>
- <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#1F7A75"/><path d="M13 6v14M6 13h14" stroke="#F6F8F7" stroke-width="3.2" stroke-linecap="round"/></svg>Brightwater Medical</div>
- <span class="app">Expiry Risk Agent</span>
+ <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#1F7A75"/><path d="M13 6v14M6 13h14" stroke="#F6F8F7" stroke-width="3.2" stroke-linecap="round"/></svg>Halverson General Hospital</div>
+ <span class="app">Supply Tracker</span>
  <span class="who" id="who"></span>
 </header>
 <nav role="tablist">
- <button role="tab" id="t-brief" aria-selected="true" data-v="brief">Morning briefing</button>
- <button role="tab" id="t-scan" aria-selected="false" data-v="scan">Scan a lot</button>
- <button role="tab" id="t-ask" aria-selected="false" data-v="ask">Ask the agent</button>
- <button role="tab" id="t-ops" aria-selected="false" data-v="ops">Operations log</button>
- <button role="tab" id="t-cfo" aria-selected="false" data-v="cfo">CFO dashboard</button>
+ <button role="tab" aria-selected="true" data-v="receive">Receive to shelf</button>
+ <button role="tab" aria-selected="false" data-v="onhand">On hand</button>
+ <button role="tab" aria-selected="false" data-v="scan">Nurse scan-out</button>
+ <button role="tab" aria-selected="false" data-v="agent">Expiry agent</button>
+ <button role="tab" aria-selected="false" data-v="ask">Ask the agent</button>
+ <button role="tab" aria-selected="false" data-v="finance">Finance view</button>
+ <button role="tab" aria-selected="false" data-v="activity">Activity log</button>
 </nav>
 <main>
 <p class="warn" id="noai">Claude isn’t connected in this view, so the agent shows its rule-based explanations instead.</p>
 
-<section id="v-brief">
- <div class="kpis">
-  <div class="kpi risk"><div class="v" id="k-lots">0</div><div class="l">lots at risk in the next 120 days</div></div>
-  <div class="kpi risk"><div class="v" id="k-val">$0</div><div class="l">projected to expire unused</div></div>
-  <div class="kpi good"><div class="v" id="k-rec">$0</div><div class="l">recoverable with recommended actions</div></div>
-  <div class="kpi good"><div class="v" id="k-app">$0</div><div class="l" id="k-appl">approved so far today</div></div>
- </div>
- <div class="row2">
-  <div class="card ai">
-   <h2>Today’s briefing <span class="badge">Written by Claude</span><button class="sp" id="regen">Refresh</button></h2>
-   <div class="brief" id="brief" aria-live="polite"></div>
+<section id="v-receive">
+ <div class="vs">
+  <div class="card gap">
+   <h2>Today: receipt confirmed, nothing recorded</h2>
+   <p class="muted">Delivery from Brightwater Medical goes straight onto the ED and IR shelves.</p>
+   <div class="kv" style="margin-top:10px" id="today-kv"></div>
+   <p class="note">Result: nobody knows what’s on the shelf, which lots, or when they expire, until a nurse finds an expired item at the bedside.</p>
   </div>
   <div class="card">
-   <h2>Exposure by days to expiry</h2>
-   <div class="bars" id="bars"></div>
-   <div class="legend"><span><i style="background:var(--amber)"></i>Still at risk</span><span><i style="background:var(--teal)"></i>Recovered by approved actions</span></div>
+   <h2>With Supply Tracker: scan at put-away <span class="badge">GS1: GTIN, lot, expiry</span></h2>
+   <form class="ask" id="recf" style="margin-top:4px"><input id="rsc" autocomplete="off" spellcheck="false" placeholder="Scan the label as you shelve it"><button class="pri">Receive</button></form>
+   <div class="row" style="margin-top:8px"><label class="filebtn" for="rphoto">Scan from a photo</label><input type="file" id="rphoto" accept="image/*" capture="environment" class="vh"><span class="muted" id="rph-st"></span></div>
+   <div id="rres" aria-live="polite"></div>
   </div>
  </div>
  <div class="card" style="margin-top:12px">
-  <h2>Recommended actions <span class="sp chips" id="chips"></span></h2>
-  <div class="scroll"><table id="tbl"><thead><tr><th>Lot</th><th>Product</th><th>Location</th><th class="n">Days left</th><th class="n">Unused units</th><th class="n">At risk</th><th>Recommendation</th></tr></thead><tbody></tbody></table></div>
-  <p class="note">Fictional company and sample data. Showing 15 of 120 consigned sites.</p>
+  <h2>Today’s delivery <span class="muted" style="font-family:Inter,Arial,sans-serif;font-weight:400;font-size:14px" id="po-name"></span></h2>
+  <div class="scroll"><table id="inb"><thead><tr><th>Line</th><th>Dept</th><th>Product</th><th class="n">Qty</th><th>Lot</th><th>Expires</th><th>On-hand updated</th></tr></thead><tbody></tbody></table></div>
  </div>
+ <div class="card" style="margin-top:12px"><h2>Labels on today’s delivery</h2><p class="muted">Scan these from another screen or a printout, or press Simulate.</p><div class="labels" id="rlabels"></div></div>
+</section>
+
+<section id="v-onhand" hidden>
+ <div class="grid2" style="margin-top:0" id="depts"></div>
+ <p class="note">Each chip is one lot on the shelf: lot number, units, and days to expiry. Fictional hospital and sample data.</p>
 </section>
 
 <section id="v-scan" hidden>
- <div class="row2" style="margin-top:0">
+ <div class="vs">
   <div class="card">
-   <h2>Scan a lot <span class="badge">GS1 barcode: GTIN, lot, expiry</span></h2>
-   <p class="muted">Use a USB or Bluetooth scanner (it types into the box), paste a barcode string, or take a photo of the label.</p>
-   <label class="muted" for="site">I’m scanning at</label>
-   <select id="site" style="width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--panel);margin:4px 0 10px;font-size:16px"></select>
-   <form class="ask" id="scanf" style="margin-top:0"><input id="sc" autocomplete="off" spellcheck="false" placeholder="Scan or type, e.g. (01)00850124000013(17)270331(10)L241062"><button class="pri">Read</button></form>
-   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center"><label class="filebtn" for="photo">Scan from a photo</label><input type="file" id="photo" accept="image/*" capture="environment" class="vh"><span class="muted" id="ph-st"></span></div>
-   <div id="res" style="margin-top:14px" aria-live="polite"></div>
+   <h2>Nurse scan-out <span class="badge">Point of use</span></h2>
+   <p class="muted">Scan the item as you take it from the supply room. No patient information is recorded.</p>
+   <div class="row" style="margin:8px 0"><label class="muted" for="sdept">Department</label><select id="sdept" class="in"><option value="ED">Emergency Department</option><option value="IR">Interventional Radiology</option></select><label class="muted" for="sqty">Units</label><input id="sqty" class="in" type="number" min="1" value="1" style="width:80px"></div>
+   <form class="ask" id="scanf" style="margin-top:0"><input id="ssc" autocomplete="off" spellcheck="false" placeholder="Scan the item"><button class="pri">Scan out</button></form>
+   <div class="row" style="margin-top:8px"><label class="filebtn" for="sphoto">Scan from a photo</label><input type="file" id="sphoto" accept="image/*" capture="environment" class="vh"><span class="muted" id="sph-st"></span></div>
+   <div id="sres" aria-live="assertive"></div>
   </div>
   <div class="card">
-   <h2>Recent scans <span class="badge" id="dbst">Saved</span></h2>
-   <div class="scroll"><table id="scans"><thead><tr><th>Time</th><th>Product</th><th>Lot</th><th>Expires</th><th>Site</th></tr></thead><tbody></tbody></table></div>
-   <p class="muted" id="scans-empty">No scans yet.</p>
+   <h2>Recent scan-outs <span class="badge" id="dbst">Saved</span></h2>
+   <div class="scroll"><table id="souts"><thead><tr><th>Time</th><th>Dept</th><th>Product</th><th>Lot</th><th>Result</th></tr></thead><tbody></tbody></table></div>
+   <p class="muted" id="souts-empty">No scan-outs yet.</p>
   </div>
  </div>
+ <div class="card" style="margin-top:12px"><h2>Items on the shelf to test with</h2><p class="muted">Each label is a real lot in the sample data. Simulate scans it out in its department.</p><div class="labels" id="slabels"></div></div>
+</section>
+
+<section id="v-agent" hidden>
+ <div class="kpis">
+  <div class="kpi risk"><div class="v" id="k-lots">0</div><div class="l">lots won’t be used before they expire</div></div>
+  <div class="kpi risk"><div class="v" id="k-val">$0</div><div class="l">projected to expire on the shelf</div></div>
+  <div class="kpi good"><div class="v" id="k-rec">$0</div><div class="l">recoverable with recommended actions</div></div>
+  <div class="kpi"><div class="v" id="k-exp">0</div><div class="l" id="k-expl">expired lots still on a shelf</div></div>
+ </div>
+ <div class="row2">
+  <div class="card ai"><h2>Today’s expiry briefing <span class="badge">Written by Claude</span><button class="sp" id="regen">Refresh</button></h2><div class="brief" id="brief" aria-live="polite"></div></div>
+  <div class="card"><h2>Exposure by days to expiry</h2><div class="bars" id="bars"></div><div class="legend"><span><i style="background:var(--amber)"></i>Still at risk</span><span><i style="background:var(--teal)"></i>Recovered by approved actions</span></div></div>
+ </div>
  <div class="card" style="margin-top:12px">
-  <h2>Sample labels to test with</h2>
-  <p class="muted">GS1 DataMatrix labels for lots in the sample data. Scan one from another screen or a printout, or press Simulate.</p>
-  <div class="labels" id="labels"></div>
+  <h2>Recommended actions <span class="sp chips" id="chips"></span></h2>
+  <div class="scroll"><table id="tbl"><thead><tr><th>Lot</th><th>Product</th><th>Dept</th><th class="n">Days left</th><th class="n">Units at risk</th><th class="n">At risk</th><th>Recommendation</th></tr></thead><tbody></tbody></table></div>
+  <p class="note">Fictional hospital and sample data. Usage rates come from nurse scan-outs.</p>
  </div>
 </section>
 
 <section id="v-ask" hidden>
  <div class="card">
   <h2>Ask the agent <span class="badge">Claude with live inventory tools</span></h2>
-  <p class="muted">The agent can look up lots, usage by site and recommendations. It can’t approve or move stock: you do that.</p>
+  <p class="muted">The agent can look up on-hand, lots, usage and recommendations. It can’t approve or move stock: you do that.</p>
   <div class="sugg" id="sugg"></div>
   <div class="chat" id="chat" aria-live="polite"></div>
-  <form class="ask" id="askf"><input id="q" autocomplete="off" placeholder="Ask about any lot, product or hospital"><button class="pri" id="send">Ask</button></form>
+  <form class="ask" id="askf"><input id="q" autocomplete="off" placeholder="Ask about any lot, product or department"><button class="pri" id="send">Ask</button></form>
  </div>
 </section>
 
-<section id="v-ops" hidden>
- <div class="card">
-  <h2>Transfer orders created today <span class="badge">Posts to ERP</span></h2>
-  <div class="scroll"><table id="tos"><thead><tr><th>Order</th><th>Lot</th><th>Product</th><th>From</th><th>To</th><th class="n">Units</th><th class="n">Value</th><th>Status</th></tr></thead><tbody></tbody></table></div>
-  <p class="muted" id="tos-empty">No orders yet. Approve a recommendation on the briefing.</p>
- </div>
- <div class="grid2">
-  <div class="card"><h2>Audit trail</h2><div id="audit" class="muted">Nothing approved yet.</div></div>
-  <div class="card"><h2>Lot trace</h2>
-   <form class="ask" id="tracef" style="margin-top:0"><input id="tq" placeholder="Lot number, e.g. L240123" autocomplete="off"><button>Trace</button></form>
-   <div id="trace" class="note"></div>
-  </div>
- </div>
- <p class="note" style="text-align:right"><button id="reset">Reset demo</button></p>
-</section>
-<section id="v-cfo" hidden>
+<section id="v-finance" hidden>
  <div class="card" style="padding:20px 22px">
-  <p class="muted" style="margin:0 0 4px">Finance view · expiry exposure, next 120 days</p>
+  <p class="muted" style="margin:0 0 4px">Finance view · ED and IR expiring supplies, next 120 days</p>
   <h2 id="cfo-head" style="font-size:clamp(22px,2.6vw,32px);margin:0 0 14px"></h2>
   <div class="kpis" id="cfo-kpis"></div>
  </div>
  <div class="row2">
-  <div class="card">
-   <h2>Exposure by month of expiry</h2>
-   <div class="cols" id="cfo-cols"></div>
-   <div class="legend"><span><i style="background:var(--teal)"></i>Recovered (approved)</span><span><i class="hatch"></i>Recoverable, awaiting approval</span><span><i style="background:var(--amber)"></i>Will be written off</span></div>
-  </div>
-  <div class="card">
-   <h2>Where the exposure sits</h2>
-   <div id="cfo-sites" class="bars"></div>
-   <p class="note" id="cfo-par"></p>
-  </div>
+  <div class="card"><h2>Exposure by month of expiry</h2><div class="cols" id="cfo-cols"></div><div class="legend"><span><i style="background:var(--teal)"></i>Recovered (approved)</span><span><i class="hatch"></i>Recoverable, awaiting approval</span><span><i style="background:var(--amber)"></i>Will be written off</span></div></div>
+  <div class="card"><h2>By department</h2><div id="cfo-dept" class="bars"></div><p class="note" id="cfo-note"></p></div>
  </div>
- <div class="card" style="margin-top:12px">
-  <h2>Products driving the exposure</h2>
-  <div class="scroll"><table id="cfo-prod"><thead><tr><th>Product</th><th class="n">Lots</th><th class="n">At risk</th><th class="n">Recovered</th><th class="n">Still exposed</th></tr></thead><tbody></tbody></table></div>
-  <p class="note">Fictional company and sample data. Updates live as the planner approves actions. In production this is a NetSuite role dashboard built on lot, expiry and usage data.</p>
+ <div class="card" style="margin-top:12px"><h2>Products driving the exposure</h2><div class="scroll"><table id="cfo-prod"><thead><tr><th>Product</th><th class="n">Lots</th><th class="n">At risk</th><th class="n">Recovered</th><th class="n">Still exposed</th></tr></thead><tbody></tbody></table></div><p class="note">Fictional hospital and sample data. Updates live as actions are approved.</p></div>
+</section>
+
+<section id="v-activity" hidden>
+ <div class="card"><h2>Activity log</h2><div class="scroll"><table id="evs"><thead><tr><th>Time</th><th>Event</th><th>Dept</th><th>Product</th><th>Lot</th><th class="n">Units</th><th>Detail</th></tr></thead><tbody></tbody></table></div><p class="muted" id="evs-empty">Nothing yet today.</p></div>
+ <div class="grid2">
+  <div class="card"><h2>Lot trace</h2><form class="ask" id="tracef" style="margin-top:0"><input id="tq" placeholder="Lot number, e.g. L250151" autocomplete="off"><button>Trace</button></form><div id="trace" class="note"></div></div>
+  <div class="card"><h2>Demo controls</h2><p class="muted">Puts the shelves, today’s delivery and approvals back to the start.</p><button id="reset">Reset demo</button></div>
  </div>
 </section>
 </main>
-
 
 <div class="shade" id="shade"></div>
 <aside class="drawer" id="drawer" aria-hidden="true">
@@ -247,7 +264,7 @@ form.ask input{flex:1;font-size:16px;border:1px solid var(--line);border-radius:
   <div><h3 style="font-size:16px;margin-bottom:6px">The math</h3><div class="math" id="d-math"></div></div>
   <div><h3 style="font-size:16px;margin-bottom:6px">Recommendation</h3><div id="d-rec"></div></div>
   <div class="card ai" style="padding:12px 14px"><h2 style="font-size:16px">Agent’s reasoning <span class="badge">Claude</span></h2><div id="d-why" class="brief" style="min-height:60px" aria-live="polite"></div></div>
-  <div id="d-notewrap"><h3 style="font-size:16px;margin-bottom:6px" id="d-notel">Draft note</h3><textarea id="d-note" aria-label="Draft note"></textarea></div>
+  <div><h3 style="font-size:16px;margin-bottom:6px" id="d-notel">Draft note</h3><textarea id="d-note" aria-label="Draft note"></textarea></div>
  </div>
  <div class="ft"><button class="pri" id="d-ok">Approve</button><button id="d-no">Not now</button><span class="muted" id="d-st"></span></div>
 </aside>
