@@ -45,7 +45,7 @@ main{padding:20px max(3vw,16px) 48px;max-width:1360px;margin:0 auto}
 .bars{display:flex;flex-direction:column;gap:10px}
 .bar{display:grid;grid-template-columns:90px minmax(0,1fr) 80px;gap:10px;align-items:center;font-size:14px}
 .bar .t{height:22px;background:var(--tealbg);border-radius:4px;overflow:hidden;display:flex}
-.bar .f{background:var(--amber)}.bar.hot .f{background:var(--red)}.bar[data-r]{cursor:pointer;border-radius:6px;padding:2px 4px;margin:-2px -4px}.bar[data-r]:hover{background:var(--tealbg)}.bar.sel{outline:2px solid var(--teal)}.bar.dim{opacity:.45}.bar.hot span{color:var(--red);font-weight:600}.bar .g{background:var(--teal)}
+.bar .f{background:var(--amber)}.bar.hot .f{background:var(--red)}.bar.exp .f{background:repeating-linear-gradient(45deg,var(--red) 0 6px,#7a1f18 6px 12px)}.bar[data-r]{cursor:pointer;border-radius:6px;padding:2px 4px;margin:-2px -4px}.bar[data-r]:hover{background:var(--tealbg)}.bar.sel{outline:2px solid var(--teal)}.bar.dim{opacity:.45}.bar.hot span{color:var(--red);font-weight:600}.bar .g{background:var(--teal)}
 .legend{display:flex;gap:14px;font-size:13px;color:var(--soft);margin-top:8px;flex-wrap:wrap}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
@@ -149,10 +149,10 @@ select.in,input.in{min-height:44px;border:1px solid var(--line);border-radius:8p
  <span class="who" id="who"></span>
 </header>
 <nav role="tablist">
- <button role="tab" aria-selected="true" data-v="receive">Receive to shelf</button>
+ <button role="tab" aria-selected="true" data-v="agent">Dashboard</button>
+ <button role="tab" aria-selected="false" data-v="receive">Receive to shelf</button>
  <button role="tab" aria-selected="false" data-v="onhand">On hand</button>
  <button role="tab" aria-selected="false" data-v="scan">Nurse scan-out</button>
- <button role="tab" aria-selected="false" data-v="agent">Dashboard</button>
  <button role="tab" aria-selected="false" data-v="ask">Ask the agent</button>
  <button role="tab" aria-selected="false" data-v="finance">Finance view</button>
  <button role="tab" aria-selected="false" data-v="activity">Activity log</button>
@@ -160,7 +160,7 @@ select.in,input.in{min-height:44px;border:1px solid var(--line);border-radius:8p
 <main>
 <p class="warn" id="noai">Claude isn’t connected in this view, so the agent shows its rule-based explanations instead.</p>
 
-<section id="v-receive">
+<section id="v-receive" hidden>
  <div class="vs">
   <div class="card gap">
    <h2>Today: receipt confirmed, nothing recorded</h2>
@@ -206,7 +206,7 @@ select.in,input.in{min-height:44px;border:1px solid var(--line);border-radius:8p
  <div class="card" style="margin-top:12px"><h2>Items on the shelf to test with</h2><p class="muted">Each label is a real lot in the sample data. Simulate scans it out in its department.</p><div class="labels" id="slabels"></div></div>
 </section>
 
-<section id="v-agent" hidden>
+<section id="v-agent">
  <div class="kpis">
   <div class="kpi risk"><div class="v" id="k-lots">0</div><div class="l">lots won’t be used before they expire</div></div>
   <div class="kpi risk"><div class="v" id="k-val">$0</div><div class="l">projected to expire on the shelf</div></div>
