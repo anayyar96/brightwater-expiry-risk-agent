@@ -152,7 +152,7 @@ select.in,input.in{min-height:44px;border:1px solid var(--line);border-radius:8p
  <button role="tab" aria-selected="true" data-v="receive">Receive to shelf</button>
  <button role="tab" aria-selected="false" data-v="onhand">On hand</button>
  <button role="tab" aria-selected="false" data-v="scan">Nurse scan-out</button>
- <button role="tab" aria-selected="false" data-v="agent">Expiry agent</button>
+ <button role="tab" aria-selected="false" data-v="agent">Dashboard</button>
  <button role="tab" aria-selected="false" data-v="ask">Ask the agent</button>
  <button role="tab" aria-selected="false" data-v="finance">Finance view</button>
  <button role="tab" aria-selected="false" data-v="activity">Activity log</button>
@@ -214,7 +214,7 @@ select.in,input.in{min-height:44px;border:1px solid var(--line);border-radius:8p
   <div class="kpi"><div class="v" id="k-exp">0</div><div class="l" id="k-expl">expired lots still on a shelf</div></div>
  </div>
  <div class="row2">
-  <div class="card ai"><h2>Today’s expiry briefing <span class="badge">Written by Claude</span><button class="sp" id="regen">Refresh</button></h2><div class="brief" id="brief" aria-live="polite"></div></div>
+  <div class="card ai"><h2>Today’s expiry briefing<button class="sp" id="regen">Refresh</button></h2><div class="brief" id="brief" aria-live="polite"></div></div>
   <div class="card"><h2>Exposure by days to expiry</h2><div class="bars" id="bars"></div></div>
  </div>
  <div class="card" style="margin-top:12px">
@@ -600,7 +600,7 @@ const TOOLS=[
   execute:i=>{const d=findDept(i.department),p=findSku(i.product);return{lots:S.lots.filter(l=>l.qty>0&&(!d||l.dept===d.id)&&(!p||l.sku===p.id)).sort((a,b)=>a.exp-b.exp).slice(0,25).map(l=>({lot:l.lot,product:SK[l.sku].name,department:l.dept,units:l.qty,expires:fmtD(l.exp),days_to_expiry:daysTo(l.exp),usage_per_day:SK[l.sku].use[l.dept]}))}}},
  {name:'summary',description:'Totals for ED and IR: on-hand value, lots and value at risk, approved so far, and counts by action.',inputSchema:{type:'object',properties:{}},
   execute:()=>({...briefData(),top_actions:undefined,on_hand_value:Object.fromEntries(DEPTS.map(d=>[d.id,Math.round(S.lots.filter(l=>l.dept===d.id).reduce((x,l)=>x+l.qty*SK[l.sku].cost,0))])),approved_actions:Object.keys(S.approved).length})}];
-const SYS=`You are the Expiry Agent for Halverson General Hospital's supply chain team. You watch lot-level on-hand in the Emergency Department (ED) and Interventional Radiology (IR), built from GS1 scans at put-away and nurse scan-outs at the point of use. Your job is to stop supplies expiring on the shelf. Use the tools to look up facts before answering; never invent numbers, lots or departments. You cannot approve or move stock: recommend, and tell the user to approve on the Expiry agent tab. Answer in plain text (no markdown, no asterisks), takeaway first, under 120 words. Dollars like $12,400. No patient information. Today is ${T.toDateString()}.`;
+const SYS=`You are the Expiry Agent for Halverson General Hospital's supply chain team. You watch lot-level on-hand in the Emergency Department (ED) and Interventional Radiology (IR), built from GS1 scans at put-away and nurse scan-outs at the point of use. Your job is to stop supplies expiring on the shelf. Use the tools to look up facts before answering; never invent numbers, lots or departments. You cannot approve or move stock: recommend, and tell the user to approve on the Dashboard tab. Answer in plain text (no markdown, no asterisks), takeaway first, under 120 words. Dollars like $12,400. No patient information. Today is ${T.toDateString()}.`;
 function bubble(c,t){const d=document.createElement('div');d.className='msg '+c;d.textContent=t;$('#chat').appendChild(d);d.scrollIntoView({block:'nearest'});return d}
 const hist=[];let busy=false;
 async function ask(){const q=$('#q').value.trim();if(!q||busy)return;$('#q').value='';bubble('u',q);

@@ -152,7 +152,7 @@ select.in,input.in{min-height:44px;border:1px solid var(--line);border-radius:8p
  <button role="tab" aria-selected="true" data-v="receive">Receive to shelf</button>
  <button role="tab" aria-selected="false" data-v="onhand">On hand</button>
  <button role="tab" aria-selected="false" data-v="scan">Nurse scan-out</button>
- <button role="tab" aria-selected="false" data-v="agent">Expiry agent</button>
+ <button role="tab" aria-selected="false" data-v="agent">Dashboard</button>
  <button role="tab" aria-selected="false" data-v="ask">Ask the agent</button>
  <button role="tab" aria-selected="false" data-v="finance">Finance view</button>
  <button role="tab" aria-selected="false" data-v="activity">Activity log</button>
@@ -214,7 +214,7 @@ select.in,input.in{min-height:44px;border:1px solid var(--line);border-radius:8p
   <div class="kpi"><div class="v" id="k-exp">0</div><div class="l" id="k-expl">expired lots still on a shelf</div></div>
  </div>
  <div class="row2">
-  <div class="card ai"><h2>Today’s expiry briefing <span class="badge">Written by Claude</span><button class="sp" id="regen">Refresh</button></h2><div class="brief" id="brief" aria-live="polite"></div></div>
+  <div class="card ai"><h2>Today’s expiry briefing<button class="sp" id="regen">Refresh</button></h2><div class="brief" id="brief" aria-live="polite"></div></div>
   <div class="card"><h2>Exposure by days to expiry</h2><div class="bars" id="bars"></div></div>
  </div>
  <div class="card" style="margin-top:12px">
