@@ -32,7 +32,7 @@ main{padding:20px max(3vw,16px) 48px;max-width:1360px;margin:0 auto}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 .kpi .v{font-family:'Space Grotesk',Arial,sans-serif;font-size:clamp(26px,3vw,36px);font-weight:700;line-height:1.1}
 .kpi .l{color:var(--soft);font-size:14px}
-.kpi.risk .v{color:var(--amber)}.kpi.good .v{color:var(--teal)}
+.kpi.risk .v{color:var(--amber)}.kpi.bad{border-color:var(--red);background:var(--redbg)}.kpi.bad .v,.kpi.bad .l{color:var(--red)}.kpi.good .v{color:var(--teal)}
 .row2{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;margin-top:12px}
 @media(max-width:900px){.row2{grid-template-columns:minmax(0,1fr)}}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}

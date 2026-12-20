@@ -132,7 +132,7 @@ function lotFacts(a){const s=SK[a.sku];return{lot:a.lot,product:s.name,unit_cost
 function renderAgent(){
  const tot=A.reduce((x,a)=>x+a.value,0);
  $('#k-lots').textContent=A.length;$('#k-val').textContent=k(tot);$('#k-rec').textContent=Object.keys(S.approved).length;
- const ex=A.filter(a=>a.action==='Pull now').length;$('#k-exp').textContent=ex;$('#k-exp').parentElement.className='kpi '+(ex?'risk':'good');
+ const ex=A.filter(a=>a.action==='Pull now').length;$('#k-exp').textContent=ex;$('#k-exp').parentElement.className='kpi '+(ex?'bad':'good');
  const W=RNG.map(([lo,hi,l])=>{const xs=A.filter(a=>a.days>=lo&&a.days<=hi);return{l,v:xs.reduce((x,a)=>x+a.value,0),g:0}});
  const mx=Math.max(...W.map(w=>w.v),1);
  $('#bars').innerHTML=W.map((w,i)=>`<div class="bar${i===0?' hot exp':i===1?' hot':''}${range===i?' sel':''}${range!=null&&range!==i?' dim':''}" role="button" tabindex="0" aria-pressed="${range===i}" data-r="${i}" title="Show only lots expiring in ${w.l}"><span>${w.l}</span><div class="t" style="width:${(w.v/mx*100).toFixed(1)}%"><div class="g" style="width:${(w.g/(w.v||1)*100).toFixed(1)}%"></div><div class="f" style="flex:1"></div></div><span class="n" style="text-align:right">${k(w.v-w.g)}</span></div>`).join('');
