@@ -32,7 +32,7 @@ main{padding:20px max(3vw,16px) 48px;max-width:1360px;margin:0 auto}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 .kpi .v{font-family:'Space Grotesk',Arial,sans-serif;font-size:clamp(26px,3vw,36px);font-weight:700;line-height:1.1}
 .kpi .l{color:var(--soft);font-size:14px}
-.kpi.risk .v{color:var(--amber)}.kpi.bad{border-color:var(--red);background:var(--redbg)}.kpi.bad .v,.kpi.bad .l{color:var(--red)}.kpi.good .v{color:var(--teal)}
+.kpi.risk .v{color:var(--amber)}.kpi.saved{border-color:light-dark(#2E8B4A,#5FC77E);background:light-dark(#E6F4EA,#12301C)}.kpi.saved .v,.kpi.saved .l{color:light-dark(#1E7B34,#6BD18A)}.kpi.bad{border-color:var(--red);background:var(--redbg)}.kpi.bad .v,.kpi.bad .l{color:var(--red)}.kpi.good .v{color:var(--teal)}
 .row2{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;margin-top:12px}
 @media(max-width:900px){.row2{grid-template-columns:minmax(0,1fr)}}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
@@ -555,12 +555,13 @@ function closeLot(){$('#drawer').classList.remove('open');$('#drawer').setAttrib
 $('#d-close').addEventListener('click',closeLot);$('#shade').addEventListener('click',closeLot);$('#d-no').addEventListener('click',closeLot);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&cur)closeLot()});
 $('#d-ok').addEventListener('click',()=>{const a=cur;if(!a)return;const s=SK[a.sku];
- S.approved[a.lot]={at:now(),note:$('#d-note').value,why:$('#d-why').textContent,action:a.action};
+ S.approved[a.lot]={at:now(),note:$('#d-note').value,why:$('#d-why').textContent,action:a.action,avoided:0};const before=A.reduce((x,y)=>x+y.value,0);
  const L=S.lots.find(l=>l.lot===a.lot&&l.dept===a.dept);
  if(a.action==='Move'&&L){L.qty-=a.moveQty;S.lots.push({lot:a.lot,dept:a.to,sku:a.sku,qty:a.moveQty,exp:a.exp,src:`Moved from ${a.dept}`});log({type:'Moved',dept:a.dept+'→'+a.to,sku:a.sku,lot:a.lot,qty:a.moveQty,detail:'Approved'})}
  else if(a.action==='Vendor return'&&L){L.qty-=a.left;log({type:'Vendor return',dept:a.dept,sku:a.sku,lot:a.lot,qty:a.left,detail:'Approved'})}
  else if(a.action==='Pull now'&&L){const q=L.qty;L.qty=0;log({type:'Pulled (waste)',dept:a.dept,sku:a.sku,lot:a.lot,qty:q,detail:usd(q*s.cost)+' written off'})}
  else if(L){L.qty-=a.left;log({type:'Removed from inventory',dept:a.dept,sku:a.sku,lot:a.lot,qty:a.left,detail:usd(a.value)+' written off'})}
+ if(a.action==='Move'||a.action==='Vendor return'){const after=analyze(S.lots,today).reduce((x,y)=>x+y.value,0);S.approved[a.lot].avoided=Math.max(0,Math.round(before-after))}
  // keep the approved row's numbers for the finance view
  save();toast(`Approved for lot ${a.lot}`);closeLot();render()});
 
@@ -569,7 +570,7 @@ function renderFinance(){
  const tot=A.reduce((x,a)=>x+a.value,0);if(S.start==null||tot>S.start){S.start=tot;save()}
  const ex=A.filter(a=>a.action==='Pull now').length,ap=Object.keys(S.approved).length,drop=S.start-tot;
  $('#cfo-head').textContent=`${k(tot)} of ED and IR supplies will expire on the shelf in the next 120 days`+(drop>0?`, down from ${k(S.start)} earlier today`:'');
- $('#cfo-kpis').innerHTML=[['risk',k(tot),'projected to expire on the shelf'],['risk',String(A.length),'lots won’t be used in time'],[ex?'risk':'good',String(ex),'expired lots still on a shelf'],['good',String(ap),'actions approved today']].map(([c,v,l])=>`<div class="kpi ${c}"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+ $('#cfo-kpis').innerHTML=[['risk',k(tot),'projected to expire on the shelf'],['risk',String(A.length),'lots won’t be used in time'],['saved',k(Object.values(S.approved).reduce((x,v)=>x+(v.avoided||0),0)),'cost avoided by actions taken today'],['good',String(ap),'actions approved today']].map(([c,v,l])=>`<div class="kpi ${c}"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
  const W=[[-999,30],[31,60],[61,90],[91,120]].map(([lo,hi],i)=>{const v=A.filter(a=>a.days>=lo&&a.days<=hi).reduce((x,a)=>x+a.value,0);const d=new Date(today+hi*dayms);return{v,m:(i?'By ':'Now to ')+d.toLocaleDateString('en-US',{month:'short',day:'numeric'})}});
  const mx=Math.max(...W.map(w=>w.v),1);
  $('#cfo-cols').innerHTML=W.map(w=>`<div class="col"><div class="v">${k(w.v)}</div><div class="stk" style="height:${(w.v/mx*170).toFixed(0)}px;background:var(--amber)" role="img" aria-label="${k(w.v)} at risk"></div><div class="m">${esc(w.m)}</div></div>`).join('');
