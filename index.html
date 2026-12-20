@@ -45,7 +45,7 @@ main{padding:20px max(3vw,16px) 48px;max-width:1360px;margin:0 auto}
 .bars{display:flex;flex-direction:column;gap:10px}
 .bar{display:grid;grid-template-columns:90px minmax(0,1fr) 80px;gap:10px;align-items:center;font-size:14px}
 .bar .t{height:22px;background:var(--tealbg);border-radius:4px;overflow:hidden;display:flex}
-.bar .f{background:var(--amber)}.bar .g{background:var(--teal)}
+.bar .f{background:var(--amber)}.bar.hot .f{background:var(--red)}.bar.hot span{color:var(--red);font-weight:600}.bar .g{background:var(--teal)}
 .legend{display:flex;gap:14px;font-size:13px;color:var(--soft);margin-top:8px;flex-wrap:wrap}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
@@ -499,7 +499,7 @@ function renderAgent(){
  const ex=A.filter(a=>a.action==='Pull now').length;$('#k-exp').textContent=ex;$('#k-exp').parentElement.className='kpi '+(ex?'risk':'good');
  const W=[[-999,30,'0–30 days'],[31,60,'31–60 days'],[61,90,'61–90 days'],[91,120,'91–120 days']].map(([lo,hi,l])=>{const xs=A.filter(a=>a.days>=lo&&a.days<=hi);return{l,v:xs.reduce((x,a)=>x+a.value,0),g:0}});
  const mx=Math.max(...W.map(w=>w.v),1);
- $('#bars').innerHTML=W.map(w=>`<div class="bar"><span>${w.l}</span><div class="t" style="width:${(w.v/mx*100).toFixed(1)}%"><div class="g" style="width:${(w.g/(w.v||1)*100).toFixed(1)}%"></div><div class="f" style="flex:1"></div></div><span class="n" style="text-align:right">${k(w.v-w.g)}</span></div>`).join('');
+ $('#bars').innerHTML=W.map((w,i)=>`<div class="bar${i===0?' hot':''}"><span>${w.l}</span><div class="t" style="width:${(w.v/mx*100).toFixed(1)}%"><div class="g" style="width:${(w.g/(w.v||1)*100).toFixed(1)}%"></div><div class="f" style="flex:1"></div></div><span class="n" style="text-align:right">${k(w.v-w.g)}</span></div>`).join('');
  const acts=['All','Move','Vendor return','Write off','Pull now'];
  $('#chips').innerHTML=acts.map(x=>`<button aria-pressed="${x===filter}" data-f="${x}">${x} (${x==='All'?A.length:A.filter(a=>a.action===x).length})</button>`).join('');
  const lab=a=>a.action==='Move'?'Move to '+a.to:a.action;

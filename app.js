@@ -135,7 +135,7 @@ function renderAgent(){
  const ex=A.filter(a=>a.action==='Pull now').length;$('#k-exp').textContent=ex;$('#k-exp').parentElement.className='kpi '+(ex?'risk':'good');
  const W=[[-999,30,'0–30 days'],[31,60,'31–60 days'],[61,90,'61–90 days'],[91,120,'91–120 days']].map(([lo,hi,l])=>{const xs=A.filter(a=>a.days>=lo&&a.days<=hi);return{l,v:xs.reduce((x,a)=>x+a.value,0),g:0}});
  const mx=Math.max(...W.map(w=>w.v),1);
- $('#bars').innerHTML=W.map(w=>`<div class="bar"><span>${w.l}</span><div class="t" style="width:${(w.v/mx*100).toFixed(1)}%"><div class="g" style="width:${(w.g/(w.v||1)*100).toFixed(1)}%"></div><div class="f" style="flex:1"></div></div><span class="n" style="text-align:right">${k(w.v-w.g)}</span></div>`).join('');
+ $('#bars').innerHTML=W.map((w,i)=>`<div class="bar${i===0?' hot':''}"><span>${w.l}</span><div class="t" style="width:${(w.v/mx*100).toFixed(1)}%"><div class="g" style="width:${(w.g/(w.v||1)*100).toFixed(1)}%"></div><div class="f" style="flex:1"></div></div><span class="n" style="text-align:right">${k(w.v-w.g)}</span></div>`).join('');
  const acts=['All','Move','Vendor return','Write off','Pull now'];
  $('#chips').innerHTML=acts.map(x=>`<button aria-pressed="${x===filter}" data-f="${x}">${x} (${x==='All'?A.length:A.filter(a=>a.action===x).length})</button>`).join('');
  const lab=a=>a.action==='Move'?'Move to '+a.to:a.action;
