@@ -45,7 +45,7 @@ main{padding:20px max(3vw,16px) 48px;max-width:1360px;margin:0 auto}
 .bars{display:flex;flex-direction:column;gap:10px}
 .bar{display:grid;grid-template-columns:90px minmax(0,1fr) 80px;gap:10px;align-items:center;font-size:14px}
 .bar .t{height:22px;background:var(--tealbg);border-radius:4px;overflow:hidden;display:flex}
-.bar .f{background:var(--amber)}.bar.hot .f{background:var(--red)}.bar.hot span{color:var(--red);font-weight:600}.bar .g{background:var(--teal)}
+.bar .f{background:var(--amber)}.bar.hot .f{background:var(--red)}.bar[data-r]{cursor:pointer;border-radius:6px;padding:2px 4px;margin:-2px -4px}.bar[data-r]:hover{background:var(--tealbg)}.bar.sel{outline:2px solid var(--teal)}.bar.dim{opacity:.45}.bar.hot span{color:var(--red);font-weight:600}.bar .g{background:var(--teal)}
 .legend{display:flex;gap:14px;font-size:13px;color:var(--soft);margin-top:8px;flex-wrap:wrap}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
@@ -215,10 +215,10 @@ select.in,input.in{min-height:44px;border:1px solid var(--line);border-radius:8p
  </div>
  <div class="row2">
   <div class="card ai"><h2>Today’s expiry briefing<button class="sp" id="regen">Refresh</button></h2><div class="brief" id="brief" aria-live="polite"></div></div>
-  <div class="card"><h2>Exposure by days to expiry</h2><div class="bars" id="bars"></div></div>
+  <div class="card"><h2>Exposure by days to expiry</h2><p class="note" style="margin:-4px 0 8px">Click a range to filter the actions below.</p><div class="bars" id="bars"></div></div>
  </div>
  <div class="card" style="margin-top:12px">
-  <h2>Recommended actions <span class="sp chips" id="chips"></span></h2>
+  <h2>Recommended actions <span class="sp chips" id="chips"></span></h2><p class="note" id="rngnote" style="display:none;margin:0 0 8px"><span id="rngtxt"></span> <button type="button" id="rngclr" style="font:inherit;background:none;border:0;color:var(--teal);text-decoration:underline;cursor:pointer;padding:0">Show all</button></p>
   <div class="scroll"><table id="tbl"><thead><tr><th>Lot</th><th>Product</th><th>Dept</th><th class="n">Days left</th><th class="n">Units at risk</th><th class="n">At risk</th><th>Recommendation</th></tr></thead><tbody></tbody></table></div>
   <p class="note">Fictional hospital and sample data. Usage rates come from nurse scan-outs.</p>
  </div>

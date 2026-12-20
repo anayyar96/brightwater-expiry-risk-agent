@@ -121,7 +121,7 @@ photo($('#rphoto'),$('#rph-st'),receive);photo($('#sphoto'),$('#sph-st'),scanOut
 $('#rsc').placeholder='Scan the label as you shelve it, e.g. '+gs1String(SKUS[0].gtin,'270715','L250301');
 
 // ---------- agent ----------
-let sample=null,filter='All';
+let sample=null,filter='All',range=null;const RNG=[[-999,30,'0–30 days'],[31,60,'31–60 days'],[61,90,'61–90 days'],[91,120,'91–120 days']];
 const other=d=>d==='ED'?'IR':'ED';
 function recText(a){const s=SK[a.sku];
  if(a.action==='Pull now')return `Expired ${-a.days} days ago and still on the ${a.dept} shelf. Pull it now so it can’t reach a patient.`;
@@ -133,16 +133,20 @@ function renderAgent(){
  const tot=A.reduce((x,a)=>x+a.value,0);
  $('#k-lots').textContent=A.length;$('#k-val').textContent=k(tot);$('#k-rec').textContent=Object.keys(S.approved).length;
  const ex=A.filter(a=>a.action==='Pull now').length;$('#k-exp').textContent=ex;$('#k-exp').parentElement.className='kpi '+(ex?'risk':'good');
- const W=[[-999,30,'0–30 days'],[31,60,'31–60 days'],[61,90,'61–90 days'],[91,120,'91–120 days']].map(([lo,hi,l])=>{const xs=A.filter(a=>a.days>=lo&&a.days<=hi);return{l,v:xs.reduce((x,a)=>x+a.value,0),g:0}});
+ const W=RNG.map(([lo,hi,l])=>{const xs=A.filter(a=>a.days>=lo&&a.days<=hi);return{l,v:xs.reduce((x,a)=>x+a.value,0),g:0}});
  const mx=Math.max(...W.map(w=>w.v),1);
- $('#bars').innerHTML=W.map((w,i)=>`<div class="bar${i===0?' hot':''}"><span>${w.l}</span><div class="t" style="width:${(w.v/mx*100).toFixed(1)}%"><div class="g" style="width:${(w.g/(w.v||1)*100).toFixed(1)}%"></div><div class="f" style="flex:1"></div></div><span class="n" style="text-align:right">${k(w.v-w.g)}</span></div>`).join('');
+ $('#bars').innerHTML=W.map((w,i)=>`<div class="bar${i===0?' hot':''}${range===i?' sel':''}${range!=null&&range!==i?' dim':''}" role="button" tabindex="0" aria-pressed="${range===i}" data-r="${i}" title="Show only lots expiring in ${w.l}"><span>${w.l}</span><div class="t" style="width:${(w.v/mx*100).toFixed(1)}%"><div class="g" style="width:${(w.g/(w.v||1)*100).toFixed(1)}%"></div><div class="f" style="flex:1"></div></div><span class="n" style="text-align:right">${k(w.v-w.g)}</span></div>`).join('');
  const acts=['All','Move','Vendor return','Write off','Pull now'];
  $('#chips').innerHTML=acts.map(x=>`<button aria-pressed="${x===filter}" data-f="${x}">${x} (${x==='All'?A.length:A.filter(a=>a.action===x).length})</button>`).join('');
  const lab=a=>a.action==='Move'?'Move to '+a.to:a.action;
  const cls=a=>a.action==='Move'?'Transfer':a.action==='Vendor return'?'Discount':'Write-off';
- $('#tbl tbody').innerHTML=A.filter(a=>filter==='All'||a.action===filter).map(a=>`<tr class="click" tabindex="0" data-lot="${esc(a.lot)}"><td>${esc(a.lot)}</td><td>${esc(SK[a.sku].name)}</td><td>${a.dept}</td><td class="n"><span class="days ${a.days<=30?'hot':''}">${a.days<0?'Expired':a.days}</span></td><td class="n">${a.left}</td><td class="n">${usd(a.value)}</td><td>${S.approved[a.lot]?'<span class="act Approved">Approved</span> ':''}<span class="act ${cls(a)}">${esc(lab(a))}</span></td></tr>`).join('');
+ $('#rngnote').style.display=range==null?'none':'';$('#rngtxt').textContent=range==null?'':'Showing lots expiring in '+RNG[range][2]+'.';
+ $('#tbl tbody').innerHTML=A.filter(a=>(filter==='All'||a.action===filter)&&(range==null||(a.days>=RNG[range][0]&&a.days<=RNG[range][1]))).map(a=>`<tr class="click" tabindex="0" data-lot="${esc(a.lot)}"><td>${esc(a.lot)}</td><td>${esc(SK[a.sku].name)}</td><td>${a.dept}</td><td class="n"><span class="days ${a.days<=30?'hot':''}">${a.days<0?'Expired':a.days}</span></td><td class="n">${a.left}</td><td class="n">${usd(a.value)}</td><td>${S.approved[a.lot]?'<span class="act Approved">Approved</span> ':''}<span class="act ${cls(a)}">${esc(lab(a))}</span></td></tr>`).join('');
 }
 $('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(b){filter=b.dataset.f;renderAgent()}});
+const pickRange=e=>{const b=e.target.closest('.bar');if(!b)return;const i=+b.dataset.r;range=range===i?null:i;renderAgent();if(range!=null)$('#tbl').scrollIntoView({behavior:'smooth',block:'nearest'})};
+$('#bars').addEventListener('click',pickRange);$('#bars').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pickRange(e)}});
+$('#rngclr').addEventListener('click',()=>{range=null;renderAgent()});
 $('#tbl').addEventListener('click',e=>{const r=e.target.closest('tr[data-lot]');if(r)openLot(r.dataset.lot)});
 $('#tbl').addEventListener('keydown',e=>{const r=e.target.closest('tr[data-lot]');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openLot(r.dataset.lot)}});
 function briefData(){const tot=A.reduce((x,a)=>x+a.value,0);
