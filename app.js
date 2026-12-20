@@ -127,7 +127,7 @@ function recText(a){const s=SK[a.sku];
  if(a.action==='Pull now')return `Expired ${-a.days} days ago and still on the ${a.dept} shelf. Pull it now so it can’t reach a patient.`;
  if(a.action==='Move')return `Move ${a.moveQty} units to ${DN[a.to]}, which uses about ${a.orate} a day and has ${a.oon} on hand that expire sooner. They’ll be used before they expire.`+(a.moveQty<a.left?` The other ${a.left-a.moveQty} units will still expire.`:'');
  if(a.action==='Vendor return')return `Neither department will use ${a.left} units in ${a.days} days. Return them to ${VENDOR} while there’s still shelf life left.`;
- return `Only ${a.days} days left: too late to move or return. Put “use first” stickers on this lot and record the write-off.`}
+ return `Only ${a.days} days left: too late to move or return. Remove the ${a.left} units that won’t be used from inventory and record the write-off.`}
 function lotFacts(a){const s=SK[a.sku];return{lot:a.lot,product:s.name,unit_cost:s.cost,department:DN[a.dept],units_on_shelf:a.qty,expires:fmtD(a.exp),days_to_expiry:a.days,usage_per_day_in_this_department:a.rate,older_units_used_first:a.ahead,units_this_department_will_use:a.usable,units_projected_to_expire:a.left,value_at_risk:a.value,recommended_action:a.action,recommendation:recText(a),approved:!!S.approved[a.lot]}}
 function renderAgent(){
  const tot=A.reduce((x,a)=>x+a.value,0);
@@ -169,7 +169,7 @@ function fallbackNote(a){const s=SK[a.sku];
  if(a.action==='Move')return `Hi, we’re moving ${a.moveQty} units of ${s.name} (lot ${a.lot}, expires ${fmtD(a.exp)}) from ${DN[a.dept]} to your supply room today. Based on your usage they’ll be used well before expiry. Please use these before newer stock. Thanks, Supply Chain`;
  if(a.action==='Vendor return')return `Hello ${VENDOR}, Halverson General would like to return ${a.left} units of ${s.name}, lot ${a.lot}, expiring ${fmtD(a.exp)}, for credit under our returns agreement. Can you send a return authorization? Thanks, Halverson Supply Chain`;
  if(a.action==='Pull now')return `Hi, lot ${a.lot} of ${s.name} in ${DN[a.dept]} expired on ${fmtD(a.exp)}. Supply chain is pulling the remaining ${a.qty} units today. Please check any opened stock. Thanks, Supply Chain`;
- return `Hi, lot ${a.lot} of ${s.name} expires on ${fmtD(a.exp)} and won’t all be used in time. We’ve added “use first” stickers; please reach for this lot before newer ones. Thanks, Supply Chain`}
+ return `Hi, lot ${a.lot} of ${s.name} expires on ${fmtD(a.exp)} and won’t all be used in time. Supply chain is removing ${a.left} units from the shelf and from inventory today; the rest stay for use. Thanks, Supply Chain`}
 async function openLot(id){const a=A.find(x=>x.lot===id);if(!a)return;cur=a;const s=SK[a.sku];
  $('#d-sub').textContent=`Lot ${a.lot} · ${DN[a.dept]}`;$('#d-title').textContent=s.name;
  $('#d-facts').innerHTML=[[a.days<0?'Expired':a.days+' days',a.days<0?'expired '+fmtD(a.exp):'left, expires '+fmtD(a.exp)],[a.qty.toLocaleString(),'units on the shelf'],[a.rate+' / day',`used in ${a.dept} (from scan-outs)`],[a.left.toLocaleString(),'units will expire unused'],[usd(a.value),'value at risk'],[a.usable.toLocaleString(),`units ${a.dept} will use in time`]].map(([b,t])=>`<div><b>${b}</b><span>${t}</span></div>`).join('');
@@ -184,7 +184,7 @@ async function openLot(id){const a=A.find(x=>x.lot===id);if(!a)return;cur=a;cons
  if(!sample){why.textContent='Rule-based: '+recText(a);note.value=fallbackNote(a);return}
  why.innerHTML='<span class="dot"></span> Thinking it through…';note.value='';
  if(ctl)ctl.abort();ctl=new AbortController();
- const prompt=`You are the Expiry Agent for Halverson General Hospital's supply chain team (Emergency Department and Interventional Radiology). A supply chain manager opened this lot. Using ONLY the facts below (do not invent numbers), return JSON with two string fields:\n"reasoning": 2 to 4 plain sentences: why this lot is at risk, why the recommended action beats the alternatives (move to the other department, return to vendor, use-first and write off), and any stocking pattern behind it.\n"note": the ${noteLabel(a).replace('Draft ','')}, under 90 words, friendly and specific (lot, product, units, expiry date), signed "Halverson Supply Chain". No patient information.\nFACTS:\n${JSON.stringify(lotFacts(a))}${a.action==='Move'?'\nOTHER DEPARTMENT: '+JSON.stringify({department:DN[a.to],uses_per_day:a.orate,units_on_hand_expiring_sooner:a.oon,units_to_move:a.moveQty}):''}`;
+ const prompt=`You are the Expiry Agent for Halverson General Hospital's supply chain team (Emergency Department and Interventional Radiology). A supply chain manager opened this lot. Using ONLY the facts below (do not invent numbers), return JSON with two string fields:\n"reasoning": 2 to 4 plain sentences: why this lot is at risk, why the recommended action beats the alternatives (move to the other department, return to vendor, remove from inventory and write off), and any stocking pattern behind it.\n"note": the ${noteLabel(a).replace('Draft ','')}, under 90 words, friendly and specific (lot, product, units, expiry date), signed "Halverson Supply Chain". No patient information.\nFACTS:\n${JSON.stringify(lotFacts(a))}${a.action==='Move'?'\nOTHER DEPARTMENT: '+JSON.stringify({department:DN[a.to],uses_per_day:a.orate,units_on_hand_expiring_sooner:a.oon,units_to_move:a.moveQty}):''}`;
  try{const r=await sample.json(prompt,{signal:ctl.signal});if(cur!==a)return;why.textContent=String(r&&r.reasoning||'');note.value=String(r&&r.note||fallbackNote(a))}
  catch(e){if(e&&e.name==='AbortError')return;if(cur===a){why.textContent='Rule-based: '+recText(a);note.value=fallbackNote(a)}}}
 function closeLot(){$('#drawer').classList.remove('open');$('#drawer').setAttribute('aria-hidden','true');$('#shade').classList.remove('open');if(ctl)ctl.abort();cur=null}
@@ -196,7 +196,7 @@ $('#d-ok').addEventListener('click',()=>{const a=cur;if(!a)return;const s=SK[a.s
  if(a.action==='Move'&&L){L.qty-=a.moveQty;S.lots.push({lot:a.lot,dept:a.to,sku:a.sku,qty:a.moveQty,exp:a.exp,src:`Moved from ${a.dept}`});log({type:'Moved',dept:a.dept+'→'+a.to,sku:a.sku,lot:a.lot,qty:a.moveQty,detail:'Approved'})}
  else if(a.action==='Vendor return'&&L){L.qty-=a.left;log({type:'Vendor return',dept:a.dept,sku:a.sku,lot:a.lot,qty:a.left,detail:'Approved'})}
  else if(a.action==='Pull now'&&L){const q=L.qty;L.qty=0;log({type:'Pulled (waste)',dept:a.dept,sku:a.sku,lot:a.lot,qty:q,detail:usd(q*s.cost)+' written off'})}
- else log({type:'Use-first flagged',dept:a.dept,sku:a.sku,lot:a.lot,qty:a.left,detail:'Write-off reserve '+usd(a.value)});
+ else if(L){L.qty-=a.left;log({type:'Removed from inventory',dept:a.dept,sku:a.sku,lot:a.lot,qty:a.left,detail:usd(a.value)+' written off'})}
  // keep the approved row's numbers for the finance view
  save();toast(`Approved for lot ${a.lot}`);closeLot();render()});
 
