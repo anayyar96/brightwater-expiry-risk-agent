@@ -259,7 +259,7 @@ async function ask(){const q=$('#q').value.trim();if(!q||busy)return;$('#q').val
 $('#askf').addEventListener('submit',e=>{e.preventDefault();ask()});
 
 // ---------- tabs ----------
-const VIEWS=['agent','receive','onhand','scan','ask','finance','activity'];
+const VIEWS=['agent','receive','scan','onhand','ask','finance','activity'];
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;
  for(const t of document.querySelectorAll('nav button'))t.setAttribute('aria-selected',t===b);
  for(const v of VIEWS)$('#v-'+v).hidden=v!==b.dataset.v;

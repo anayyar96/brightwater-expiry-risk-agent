@@ -151,8 +151,8 @@ select.in,input.in{min-height:44px;border:1px solid var(--line);border-radius:8p
 <nav role="tablist">
  <button role="tab" aria-selected="true" data-v="agent">Dashboard</button>
  <button role="tab" aria-selected="false" data-v="receive">Receive to shelf</button>
- <button role="tab" aria-selected="false" data-v="onhand">On hand</button>
  <button role="tab" aria-selected="false" data-v="scan">Nurse scan-out</button>
+ <button role="tab" aria-selected="false" data-v="onhand">On hand</button>
  <button role="tab" aria-selected="false" data-v="ask">Ask the agent</button>
  <button role="tab" aria-selected="false" data-v="finance">Finance view</button>
  <button role="tab" aria-selected="false" data-v="activity">Activity log</button>
@@ -623,7 +623,7 @@ async function ask(){const q=$('#q').value.trim();if(!q||busy)return;$('#q').val
 $('#askf').addEventListener('submit',e=>{e.preventDefault();ask()});
 
 // ---------- tabs ----------
-const VIEWS=['agent','receive','onhand','scan','ask','finance','activity'];
+const VIEWS=['agent','receive','scan','onhand','ask','finance','activity'];
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;
  for(const t of document.querySelectorAll('nav button'))t.setAttribute('aria-selected',t===b);
  for(const v of VIEWS)$('#v-'+v).hidden=v!==b.dataset.v;
