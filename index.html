@@ -162,11 +162,11 @@ select.in,input.in{min-height:44px;border:1px solid var(--line);border-radius:8p
 
 <section id="v-receive" hidden>
  <div class="vs">
-  <div class="card gap">
-   <h2>Today: receipt confirmed, nothing recorded</h2>
-   <p class="muted">Delivery from Brightwater Medical goes straight onto the ED and IR shelves.</p>
-   <div class="kv" style="margin-top:10px" id="today-kv"></div>
-   <p class="note">Result: nobody knows what’s on the shelf, which lots, or when they expire, until a nurse finds an expired item at the bedside.</p>
+  <div class="card">
+   <h2>Advance ship notice <span class="badge">ASN</span></h2>
+   <p class="muted" id="asn-sub"></p>
+   <div class="kv" style="margin-top:10px" id="asn-kv"></div>
+   <div class="scroll" style="margin-top:10px"><table id="asn-lines"><thead><tr><th>Line</th><th>Product</th><th>Ship to</th><th class="n">Qty</th></tr></thead><tbody></tbody></table></div>
   </div>
   <div class="card">
    <h2>With Supply Tracker: scan at put-away <span class="badge">GS1: GTIN, lot, expiry</span></h2>
@@ -395,7 +395,10 @@ function render(){A=analyze(S.lots,today);renderReceive();renderOnhand();renderA
 function renderReceive(){
  const po=S.inbound[0].po,n=S.inbound.length,done=S.inbound.filter(x=>x.done).length;
  $('#po-name').textContent=`${po} from ${VENDOR} · ${done} of ${n} lines scanned`;
- $('#today-kv').innerHTML=`<span>Purchase order</span><span>${esc(po)}, ${n} lines</span><span>Receipt</span><span><span class="flag ok">Confirmed</span></span><span>On-hand updated</span><span><span class="flag bad">No</span></span><span>Lot captured</span><span><span class="flag bad">No</span></span><span>Expiry captured</span><span><span class="flag bad">No</span></span><span>Visible to anyone</span><span><span class="flag bad">No</span> until it expires</span>`;
+ const sh=new Date(today-dayms).toLocaleDateString('en-US',{month:'short',day:'numeric'}),u=S.inbound.reduce((x,y)=>x+y.qty,0);
+ $('#asn-sub').textContent=`Sent by ${VENDOR} when the order shipped.`;
+ $('#asn-kv').innerHTML=`<span>ASN number</span><span>ASN-${esc(po.replace(/\D/g,'').slice(-6))}</span><span>Purchase order</span><span>${esc(po)}</span><span>Shipped</span><span>${sh}</span><span>Expected arrival</span><span>Today</span><span>Shipment</span><span>${n} lines, ${u} units</span><span>Status</span><span>${done===n?'<span class="flag ok">Fully received</span>':done?'<span class="flag warn">'+done+' of '+n+' lines received</span>':'<span class="flag none">Awaiting receipt</span>'}</span>`;
+ $('#asn-lines tbody').innerHTML=S.inbound.map(x=>`<tr><td>${x.line}</td><td>${esc(SK[x.sku].name)}</td><td>${x.dept}</td><td class="n">${x.qty}</td></tr>`).join('');
  $('#inb tbody').innerHTML=S.inbound.map(x=>`<tr><td>${x.line}</td><td>${x.dept}</td><td>${esc(SK[x.sku].name)}</td><td class="n">${x.qty}</td><td>${x.done?esc(x.lot):'<span class="flag none">Not captured</span>'}</td><td>${x.done?fmtD(x.exp)+' <span class="flag '+tier(daysTo(x.exp))+'">'+daysTo(x.exp)+' days</span>':'<span class="flag none">Unknown</span>'}</td><td>${x.done?'<span class="flag ok">Yes, '+x.t+'</span>':'<span class="flag bad">No</span>'}</td></tr>`).join('');
 }
 function receive(raw){

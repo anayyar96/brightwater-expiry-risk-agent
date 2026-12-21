@@ -162,11 +162,11 @@ select.in,input.in{min-height:44px;border:1px solid var(--line);border-radius:8p
 
 <section id="v-receive" hidden>
  <div class="vs">
-  <div class="card gap">
-   <h2>Today: receipt confirmed, nothing recorded</h2>
-   <p class="muted">Delivery from Brightwater Medical goes straight onto the ED and IR shelves.</p>
-   <div class="kv" style="margin-top:10px" id="today-kv"></div>
-   <p class="note">Result: nobody knows what’s on the shelf, which lots, or when they expire, until a nurse finds an expired item at the bedside.</p>
+  <div class="card">
+   <h2>Advance ship notice <span class="badge">ASN</span></h2>
+   <p class="muted" id="asn-sub"></p>
+   <div class="kv" style="margin-top:10px" id="asn-kv"></div>
+   <div class="scroll" style="margin-top:10px"><table id="asn-lines"><thead><tr><th>Line</th><th>Product</th><th>Ship to</th><th class="n">Qty</th></tr></thead><tbody></tbody></table></div>
   </div>
   <div class="card">
    <h2>With Supply Tracker: scan at put-away <span class="badge">GS1: GTIN, lot, expiry</span></h2>
